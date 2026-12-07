@@ -1,9 +1,11 @@
 "use client";
 
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Banner } from "@/db/schema";
+import { isOptimizableBlobUrl } from "@/lib/blob";
 
 export function BannerCarousel({ banners }: { banners: Banner[] }) {
   const [index, setIndex] = useState(0);
@@ -89,11 +91,16 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
 
         {current.imageUrl && (
           <div className="lg:col-span-5">
-            <div className="aspect-[16/9] overflow-hidden rounded-xl border border-white/20 bg-white/10">
-              <img
+            <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-white/20 bg-white/10">
+              <Image
                 src={current.imageUrl}
                 alt={current.title}
-                className="h-full w-full object-cover"
+                fill
+                priority={index === 0}
+                sizes="(max-width: 1024px) 100vw, 480px"
+                quality={80}
+                unoptimized={!isOptimizableBlobUrl(current.imageUrl)}
+                className="object-cover"
               />
             </div>
           </div>

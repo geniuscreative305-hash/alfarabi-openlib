@@ -16,12 +16,14 @@ import {
   Users,
   X,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { logoutAction } from "@/actions/auth";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { SessionUser } from "@/lib/auth";
+import { isOptimizableBlobUrl } from "@/lib/blob";
 import type { SiteBranding } from "@/lib/queries";
 
 const ADMIN_ITEMS = [
@@ -68,9 +70,14 @@ export function AdminSidebar({
       <div className="sticky top-0 z-30 flex items-center justify-between bg-brand-deep px-4 py-2 text-white shadow-md lg:hidden">
         <Link href="/admin" className="flex items-center gap-2">
           {siteSettings?.logoUrl ? (
-            <img
+            <Image
               src={siteSettings.logoUrl}
               alt="Logo Admin"
+              width={190}
+              height={44}
+              priority
+              quality={85}
+              unoptimized={!isOptimizableBlobUrl(siteSettings.logoUrl)}
               className="h-11 w-auto max-w-[190px] object-contain"
             />
           ) : (
@@ -143,9 +150,14 @@ export function AdminSidebar({
             className="flex h-14 w-full items-center justify-start overflow-hidden"
           >
             {siteSettings?.logoUrl ? (
-              <img
+              <Image
                 src={siteSettings.logoUrl}
                 alt="Logo Portal"
+                width={220}
+                height={56}
+                priority
+                quality={85}
+                unoptimized={!isOptimizableBlobUrl(siteSettings.logoUrl)}
                 className="h-full w-auto max-w-full object-contain"
               />
             ) : (

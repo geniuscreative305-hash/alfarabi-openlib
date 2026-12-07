@@ -11,6 +11,7 @@ import {
   User,
 } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { WorkAiSection } from "@/components/works/WorkAiSection";
@@ -19,6 +20,7 @@ import { WorkDigitalFilesCard } from "@/components/works/WorkDigitalFilesCard";
 import { db, dbRead } from "@/db";
 import { academicWorkFiles, academicWorks, workComparisons } from "@/db/schema";
 import { getSession } from "@/lib/auth";
+import { isOptimizableBlobUrl } from "@/lib/blob";
 import { formatDateId } from "@/lib/format";
 import { getWorkTypeLabel } from "@/lib/work-labels";
 
@@ -167,11 +169,16 @@ export default async function AcademicWorkDetailPage({ params }: WorkDetailPageP
         <aside className="space-y-4 lg:col-span-4">
           <div className="af-card p-4 space-y-3">
             {work.coverUrl ? (
-              <div className="aspect-[3/4] w-full overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
-                <img
+              <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
+                <Image
                   src={work.coverUrl}
                   alt={`Sampul ${work.title}`}
-                  className="h-full w-full object-cover"
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 360px"
+                  quality={80}
+                  unoptimized={!isOptimizableBlobUrl(work.coverUrl)}
+                  className="object-cover"
                 />
               </div>
             ) : (

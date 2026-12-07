@@ -1,9 +1,11 @@
 import { and, eq, sql } from "drizzle-orm";
 import { ArrowLeft, Calendar, Eye } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { news } from "@/db/schema";
+import { isOptimizableBlobUrl } from "@/lib/blob";
 import { formatDateTimeId } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -66,8 +68,17 @@ export default async function BeritaDetailPage({
         </p>
 
         {article.imageUrl && (
-          <div className="mt-6 overflow-hidden rounded-xl border border-slate-200">
-            <img src={article.imageUrl} alt={article.title} className="w-full object-cover" />
+          <div className="relative mt-6 aspect-[16/9] overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+            <Image
+              src={article.imageUrl}
+              alt={article.title}
+              fill
+              priority
+              sizes="(max-width: 768px) 100vw, 768px"
+              quality={80}
+              unoptimized={!isOptimizableBlobUrl(article.imageUrl)}
+              className="object-cover"
+            />
           </div>
         )}
 

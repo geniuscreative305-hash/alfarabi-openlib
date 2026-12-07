@@ -1,6 +1,8 @@
 import { BookOpen, Download, Eye, GraduationCap, Search, Upload } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
+import { isOptimizableBlobUrl } from "@/lib/blob";
 import { searchApprovedWorks } from "@/lib/queries";
 import { getWorkTypeLabel, PRODI_OPTIONS, WORK_TYPE_LABELS } from "@/lib/work-labels";
 
@@ -178,11 +180,15 @@ export default async function AcademicWorksPage({ searchParams }: WorksPageProps
                 </div>
 
                 {work.coverUrl && (
-                  <div className="mt-3 h-36 w-full overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
-                    <img
+                  <div className="relative mt-3 h-36 w-full overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
+                    <Image
                       src={work.coverUrl}
                       alt={work.title}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 360px"
+                      quality={75}
+                      unoptimized={!isOptimizableBlobUrl(work.coverUrl)}
+                      className="object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   </div>
                 )}

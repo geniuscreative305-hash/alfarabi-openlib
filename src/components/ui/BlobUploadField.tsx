@@ -19,6 +19,60 @@ interface BlobUploadFieldProps {
   allowManualUrl?: boolean;
 }
 
+const MAX_DIMENSION_BY_SCOPE: Partial<Record<BlobUploadScope, number>> = {
+  "catalog-cover": 900,
+  "work-cover": 900,
+  "cms-banner": 1600,
+  "cms-event": 1200,
+  "cms-news": 1400,
+  "site-logo": 640,
+  "site-favicon": 192,
+};
+
+async function compressImageToWebp(file: File, scope: BlobUploadScope): Promise<File> {
+  const maxDim = MAX_DIMENSION_BY_SCOPE[scope];
+  if (!maxDim) return file;
+  const mime = file.type.toLowerCase();
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
+    return file;
+  }
+
+  try {
+    const objectUrl = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = objectUrl;
+    });
+    URL.revokeObjectURL(objectUrl);
+
+    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+
+    ctx.drawImage(img, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", scope === "site-logo" ? 0.9 : 0.82)
+    );
+
+    if (!blob || blob.size >= file.size) {
+      return file;
+    }
+
+    const baseName = file.name.replace(/\.[^.]+$/, "");
+    return new File([blob], `${baseName}.webp`, { type: "image/webp" });
+  } catch {
+    return file;
+  }
+}
+
 export function BlobUploadField({
   scope,
   label,
@@ -64,8 +118,10 @@ export function BlobUploadField({
 
     setUploading(true);
     try {
-      const pathname = buildBlobPathname(scope, file.name);
-      const blob = await upload(pathname, file, {
+      const preparedFile =
+        cfg.kind === "image" ? await compressImageToWebp(file, scope) : file;
+      const pathname = buildBlobPathname(scope, preparedFile.name);
+      const blob = await upload(pathname, preparedFile, {
         access: "public",
         handleUploadUrl: "/api/blob/upload",
         clientPayload: JSON.stringify({ scope }),

@@ -135,3 +135,20 @@ export function buildBlobPathname(scope: BlobUploadScope, originalFilename: stri
   return `${cfg.prefix}${Date.now()}-${safeName}`;
 }
 
+export function isOptimizableBlobUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return false;
+    const isBlobHost =
+      parsed.hostname.endsWith(".public.blob.vercel-storage.com") ||
+      parsed.hostname.endsWith(".blob.vercel-storage.com");
+    if (!isBlobHost) return false;
+    const lowerPath = parsed.pathname.toLowerCase();
+    if (lowerPath.endsWith(".svg") || lowerPath.endsWith(".ico")) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+

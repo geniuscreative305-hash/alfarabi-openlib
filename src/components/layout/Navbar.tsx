@@ -9,6 +9,7 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -17,6 +18,7 @@ import { AuthModal } from "@/components/auth/AuthModal";
 import { ChangePasswordModal } from "@/components/dashboard/ChangePasswordModal";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { SessionUser } from "@/lib/auth";
+import { isOptimizableBlobUrl } from "@/lib/blob";
 import type { SiteBranding } from "@/lib/queries";
 
 const NAV_LINKS = [
@@ -87,9 +89,14 @@ export function Navbar({
             className="flex h-12 shrink-0 items-center px-1 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:h-14"
           >
             {siteSettings?.logoUrl ? (
-              <img
+              <Image
                 src={siteSettings.logoUrl}
                 alt={siteSettings.siteName || "Al Farabi Open Library"}
+                width={240}
+                height={56}
+                priority
+                quality={85}
+                unoptimized={!isOptimizableBlobUrl(siteSettings.logoUrl)}
                 className="h-full w-auto max-w-[205px] object-contain sm:max-w-[240px]"
               />
             ) : (

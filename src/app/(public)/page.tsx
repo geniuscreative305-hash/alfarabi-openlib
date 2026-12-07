@@ -15,6 +15,7 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BookCover } from "@/components/catalog/BookCover";
@@ -22,6 +23,7 @@ import { BannerCarousel } from "@/components/home/BannerCarousel";
 import { HeroSearchCard } from "@/components/home/HeroSearchCard";
 import { HorizontalCarousel } from "@/components/home/HorizontalCarousel";
 import { getSession } from "@/lib/auth";
+import { isOptimizableBlobUrl } from "@/lib/blob";
 import {
   formatBookFormatLabel,
   formatDateId,
@@ -332,10 +334,14 @@ export default async function HomePage() {
             >
               <div className="relative h-36 bg-brand-deep p-4 text-white flex flex-col justify-between">
                 {ev.posterUrl ? (
-                  <img
+                  <Image
                     src={ev.posterUrl}
                     alt={ev.title}
-                    className="absolute inset-0 h-full w-full object-cover"
+                    fill
+                    sizes="288px"
+                    quality={75}
+                    unoptimized={!isOptimizableBlobUrl(ev.posterUrl)}
+                    className="object-cover"
                   />
                 ) : null}
                 <div className="relative z-10 flex items-center justify-between gap-2">

@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
+import { isOptimizableBlobUrl } from "@/lib/blob";
 
 interface BookCoverProps {
   title: string;
@@ -45,20 +47,34 @@ export function BookCover({
   className = "aspect-[3/4] w-full",
 }: BookCoverProps) {
   const [imageFailed, setImageFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const validUrl = isRenderableHttpsUrl(coverUrl) && !imageFailed ? coverUrl : null;
   const palette = pickPalette(callNumber);
 
   if (validUrl) {
+    const canOptimize = isOptimizableBlobUrl(validUrl);
     return (
       <div
         className={`relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100 ${className}`}
       >
-        <img
+        {!loaded && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 animate-pulse bg-gradient-to-br from-slate-100 via-slate-200/70 to-slate-100"
+          />
+        )}
+        <Image
           src={validUrl}
           alt={`Sampul buku ${title}`}
-          loading="lazy"
+          fill
+          sizes="(max-width: 640px) 46vw, (max-width: 1024px) 30vw, 220px"
+          quality={75}
+          unoptimized={!canOptimize}
+          onLoad={() => setLoaded(true)}
           onError={() => setImageFailed(true)}
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          className={`object-cover transition-all duration-300 group-hover:scale-[1.03] ${
+            loaded ? "opacity-100" : "opacity-0"
+          }`}
         />
       </div>
     );
