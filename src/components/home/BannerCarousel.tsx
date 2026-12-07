@@ -39,27 +39,46 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
       onBlur={() => setPaused(false)}
       className="relative overflow-hidden rounded-2xl border border-brand-deep/15 bg-brand-deep text-white shadow-card"
     >
-      {/* Subtle geometric pattern */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-15"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle at 85% 25%, #4B9DEF 0%, transparent 48%), radial-gradient(circle at 12% 85%, #93C5FD 0%, transparent 40%)",
-        }}
-      />
+      {/* Full-bleed Background Image (when uploaded) or Default Brand Pattern */}
+      {current.imageUrl ? (
+        <>
+          <Image
+            src={current.imageUrl}
+            alt={current.title}
+            fill
+            priority={index === 0}
+            sizes="(max-width: 1280px) 100vw, 1280px"
+            quality={85}
+            unoptimized={!isOptimizableBlobUrl(current.imageUrl)}
+            className="object-cover object-center"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/60 via-slate-950/30 to-slate-950/10"
+          />
+        </>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-15"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 85% 25%, #4B9DEF 0%, transparent 48%), radial-gradient(circle at 12% 85%, #93C5FD 0%, transparent 40%)",
+          }}
+        />
+      )}
 
-      <div className="relative z-10 grid grid-cols-1 gap-6 p-6 sm:p-8 lg:grid-cols-12 lg:items-center">
-        <div className={current.imageUrl ? "lg:col-span-7" : "lg:col-span-10"}>
-          <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-blue-50">
+      <div className="relative z-10 flex min-h-[220px] flex-col justify-center p-6 sm:min-h-[260px] sm:p-8 lg:p-10">
+        <div className="max-w-xl lg:max-w-2xl">
+          <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-blue-50 backdrop-blur-[2px]">
             Pengumuman {String((index % count) + 1).padStart(2, "0")} /{" "}
             {String(count).padStart(2, "0")}
           </span>
-          <h2 className="mt-3 font-heading text-xl font-extrabold leading-snug text-white sm:text-2xl">
+          <h2 className="mt-3 font-heading text-xl font-extrabold leading-snug text-white drop-shadow-sm sm:text-2xl lg:text-[28px]">
             {current.title}
           </h2>
           {current.subtitle && (
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-blue-100">
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-blue-50/95 drop-shadow-sm">
               {current.subtitle}
             </p>
           )}
@@ -71,7 +90,7 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
                   href={current.linkUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-brand-deep transition-colors hover:bg-brand-soft"
+                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-brand-deep shadow-sm transition-colors hover:bg-brand-soft"
                 >
                   Lihat Detail
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -79,7 +98,7 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
               ) : (
                 <Link
                   href={current.linkUrl}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-brand-deep transition-colors hover:bg-brand-soft"
+                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-brand-deep shadow-sm transition-colors hover:bg-brand-soft"
                 >
                   Lihat Detail
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -88,28 +107,11 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
             </div>
           )}
         </div>
-
-        {current.imageUrl && (
-          <div className="lg:col-span-5">
-            <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-white/20 bg-white/10">
-              <Image
-                src={current.imageUrl}
-                alt={current.title}
-                fill
-                priority={index === 0}
-                sizes="(max-width: 1024px) 100vw, 480px"
-                quality={80}
-                unoptimized={!isOptimizableBlobUrl(current.imageUrl)}
-                className="object-cover"
-              />
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Controls & pagination dots */}
       {count > 1 && (
-        <div className="relative z-10 flex items-center justify-between border-t border-white/15 bg-black/10 px-6 py-3">
+        <div className="relative z-10 flex items-center justify-between border-t border-white/15 bg-slate-950/25 px-6 py-3 backdrop-blur-[2px]">
           <div className="flex items-center gap-2" role="tablist" aria-label="Pilih slide pengumuman">
             {banners.map((item, i) => (
               <button
