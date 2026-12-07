@@ -16,6 +16,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 import { BookCover } from "@/components/catalog/BookCover";
 import { BannerCarousel } from "@/components/home/BannerCarousel";
 import { HeroSearchCard } from "@/components/home/HeroSearchCard";
@@ -81,6 +82,65 @@ const QUICK_ACCESS_ITEMS = [
   },
 ];
 
+async function PersonalizedRecommendationsSection({ userId }: { userId: string }) {
+  const personalized = await getPersonalizedRecommendations(userId, 6);
+  if (!personalized || personalized.items.length === 0) return null;
+
+  return (
+    <section aria-labelledby="personalized-heading" className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-deep">
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            {personalized.isPersonalized
+              ? "Berdasarkan riwayat baca & pinjaman Anda"
+              : "Koleksi paling banyak dibaca"}
+          </div>
+          <h2
+            id="personalized-heading"
+            className="mt-0.5 font-heading text-xl font-extrabold text-slate-900"
+          >
+            Rekomendasi Buku untuk Anda
+          </h2>
+        </div>
+        <Link
+          href="/catalog?sort=popular"
+          className="inline-flex items-center gap-1 text-xs font-bold text-brand-deep hover:underline"
+        >
+          Jelajahi Katalog <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        {personalized.items.map((book) => (
+          <Link
+            key={book.id}
+            href={`/catalog/${book.id}`}
+            className="group af-card flex flex-col overflow-hidden p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-md"
+          >
+            <BookCover
+              title={book.title}
+              author={book.author}
+              callNumber={book.callNumber}
+              coverUrl={book.coverUrl}
+              format={book.format}
+            />
+            <div className="mt-2.5 flex flex-1 flex-col">
+              <span className="text-[11px] font-semibold text-brand-deep">
+                {book.categoryName}
+              </span>
+              <h3 className="mt-1 line-clamp-2 font-heading text-xs font-bold text-slate-900 group-hover:text-brand-deep">
+                {book.title}
+              </h3>
+              <p className="mt-auto pt-2 text-[11px] text-slate-500 line-clamp-1">{book.author}</p>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default async function HomePage() {
   const [
     session,
@@ -106,10 +166,6 @@ export default async function HomePage() {
     getTodayAnalytics(),
   ]);
 
-  const personalized = session
-    ? await getPersonalizedRecommendations(session.user.id, 6)
-    : null;
-
   const jakartaNow = getJakartaParts();
 
   return (
@@ -120,61 +176,19 @@ export default async function HomePage() {
       {/* 3. Banner Carousel */}
       <BannerCarousel banners={activeBanners} />
 
-      {/* 4. Post-Login Personalized Section */}
-      {session && personalized && personalized.items.length > 0 && (
-        <section aria-labelledby="personalized-heading" className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-deep">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                {personalized.isPersonalized
-                  ? "Berdasarkan riwayat baca & pinjaman Anda"
-                  : "Koleksi paling banyak dibaca"}
-              </div>
-              <h2
-                id="personalized-heading"
-                className="mt-0.5 font-heading text-xl font-extrabold text-slate-900"
-              >
-                Rekomendasi Buku untuk Anda
-              </h2>
+      {/* 4. Post-Login Personalized Section (streamed via Suspense) */}
+      {session && (
+        <Suspense
+          fallback={
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div key={idx} className="af-card h-56 animate-pulse bg-slate-100/80" />
+              ))}
             </div>
-            <Link
-              href="/catalog?sort=popular"
-              className="inline-flex items-center gap-1 text-xs font-bold text-brand-deep hover:underline"
-            >
-              Jelajahi Katalog <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {personalized.items.map((book) => (
-              <Link
-                key={book.id}
-                href={`/catalog/${book.id}`}
-                className="group af-card flex flex-col overflow-hidden p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-md"
-              >
-                <BookCover
-                  title={book.title}
-                  author={book.author}
-                  callNumber={book.callNumber}
-                  coverUrl={book.coverUrl}
-                  format={book.format}
-                />
-                <div className="mt-2.5 flex flex-1 flex-col">
-                  <span className="text-[11px] font-semibold text-brand-deep">
-                    {book.categoryName}
-                  </span>
-                  <h3 className="mt-1 line-clamp-2 font-heading text-xs font-bold text-slate-900 group-hover:text-brand-deep">
-                    {book.title}
-                  </h3>
-                  <p className="mt-auto pt-2 text-[11px] text-slate-500 line-clamp-1">
-                    {book.author}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
+          }
+        >
+          <PersonalizedRecommendationsSection userId={session.user.id} />
+        </Suspense>
       )}
 
       {/* 5. Quick Access Menu (6-column responsive icon grid) */}

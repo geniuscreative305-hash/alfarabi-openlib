@@ -5,7 +5,7 @@ import Link from "next/link";
 import { MemberDashboardClient } from "@/components/dashboard/MemberDashboardClient";
 import { MemberQrCard } from "@/components/dashboard/MemberQrCard";
 import { StudentWorksPanel } from "@/components/dashboard/StudentWorksPanel";
-import { db } from "@/db";
+import { dbRead as db } from "@/db";
 import {
   academicWorks,
   bookmarks,

@@ -80,20 +80,20 @@ export function Navbar({
           aria-label="Navigasi utama"
           className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 rounded-2xl bg-brand-deep px-3.5 py-2.5 text-white shadow-floating sm:px-5"
         >
-          {/* Brand Image-Only Logo Slot */}
+          {/* Brand Image-Only Logo Slot (transparent background) */}
           <Link
             href="/"
             aria-label={siteSettings?.siteName || "Al Farabi Open Library"}
-            className="flex h-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white px-2.5 py-1 shadow-sm transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:h-11"
+            className="flex h-10 shrink-0 items-center transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:h-11"
           >
             {siteSettings?.logoUrl ? (
               <img
                 src={siteSettings.logoUrl}
                 alt={siteSettings.siteName || "Al Farabi Open Library"}
-                className="h-full w-auto max-w-[160px] object-contain sm:max-w-[195px]"
+                className="h-full w-auto max-w-[180px] object-contain sm:max-w-[215px]"
               />
             ) : (
-              <span className="flex h-7 w-7 items-center justify-center text-brand-deep">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white">
                 <BookOpen className="h-5 w-5" aria-hidden="true" />
               </span>
             )}

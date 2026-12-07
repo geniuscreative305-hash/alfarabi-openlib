@@ -9,7 +9,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { QuickCheckInCard } from "@/components/admin/QuickCheckInCard";
-import { db } from "@/db";
+import { dbRead as db } from "@/db";
 import {
   bookRequests,
   books,

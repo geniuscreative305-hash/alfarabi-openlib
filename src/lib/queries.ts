@@ -14,7 +14,8 @@ import {
   sql,
 } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
-import { db } from "@/db";
+import { cache } from "react";
+import { dbRead as db } from "@/db";
 import {
   academicWorks,
   banners,
@@ -61,7 +62,7 @@ export const DEFAULT_SITE_BRANDING: SiteBranding = {
   faviconUrl: null,
 };
 
-export const getSiteSettings = unstable_cache(
+const fetchSiteSettingsCached = unstable_cache(
   async (): Promise<SiteBranding> => {
     try {
       const [row] = await db
@@ -82,8 +83,10 @@ export const getSiteSettings = unstable_cache(
     }
   },
   ["site-settings"],
-  { revalidate: 120, tags: [CACHE_TAGS.siteSettings] }
+  { revalidate: 300, tags: [CACHE_TAGS.siteSettings] }
 );
+
+export const getSiteSettings = cache(fetchSiteSettingsCached);
 
 export const getLatestApprovedWorks = unstable_cache(
   async (limitCount = 6) => {
@@ -201,7 +204,7 @@ export const getPortalStats = unstable_cache(
     );
   },
   ["portal-stats"],
-  { revalidate: 120, tags: [CACHE_TAGS.books] }
+  { revalidate: 300, tags: [CACHE_TAGS.books] }
 );
 
 export const getActiveBanners = unstable_cache(
@@ -213,7 +216,7 @@ export const getActiveBanners = unstable_cache(
       .orderBy(asc(banners.displayOrder), desc(banners.createdAt));
   },
   ["active-banners"],
-  { revalidate: 120, tags: [CACHE_TAGS.banners] }
+  { revalidate: 300, tags: [CACHE_TAGS.banners] }
 );
 
 export const getLatestCatalogBooks = unstable_cache(
@@ -243,7 +246,7 @@ export const getLatestCatalogBooks = unstable_cache(
       .limit(limitCount);
   },
   ["latest-catalog-books"],
-  { revalidate: 90, tags: [CACHE_TAGS.books] }
+  { revalidate: 180, tags: [CACHE_TAGS.books] }
 );
 
 export const getLatestEvents = unstable_cache(
@@ -255,7 +258,7 @@ export const getLatestEvents = unstable_cache(
       .limit(limitCount);
   },
   ["latest-events"],
-  { revalidate: 120, tags: [CACHE_TAGS.events] }
+  { revalidate: 300, tags: [CACHE_TAGS.events] }
 );
 
 export const getOperationalHours = unstable_cache(
@@ -266,7 +269,7 @@ export const getOperationalHours = unstable_cache(
       .orderBy(asc(operationalHours.displayOrder), asc(operationalHours.id));
   },
   ["operational-hours"],
-  { revalidate: 120, tags: [CACHE_TAGS.hours] }
+  { revalidate: 300, tags: [CACHE_TAGS.hours] }
 );
 
 export const getLatestNews = unstable_cache(
@@ -279,7 +282,7 @@ export const getLatestNews = unstable_cache(
       .limit(limitCount);
   },
   ["latest-news"],
-  { revalidate: 120, tags: [CACHE_TAGS.news] }
+  { revalidate: 300, tags: [CACHE_TAGS.news] }
 );
 
 export const getActiveEResources = unstable_cache(

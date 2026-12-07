@@ -1,7 +1,7 @@
 import { desc, eq, isNull } from "drizzle-orm";
 import type { Metadata } from "next";
 import { UsersAuditManager } from "@/components/admin/UsersAuditManager";
-import { db } from "@/db";
+import { dbRead as db } from "@/db";
 import { auditLogs, users } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
 

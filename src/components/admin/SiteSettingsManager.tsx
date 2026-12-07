@@ -108,7 +108,7 @@ export function SiteSettingsManager({
               Pratinjau Slot Logo di Navbar
             </p>
             <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand-deep px-4 py-2.5 text-white shadow-sm">
-              <div className="flex h-10 max-w-[200px] items-center justify-center overflow-hidden rounded-xl bg-white px-2.5 py-1 shadow-sm">
+              <div className="flex h-10 max-w-[205px] items-center overflow-hidden">
                 {logoUrl ? (
                   <img
                     src={logoUrl}
@@ -116,9 +116,9 @@ export function SiteSettingsManager({
                     className="h-full w-auto max-w-full object-contain"
                   />
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-1 text-xs font-bold text-brand-deep">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white/90">
                     <BookOpen className="h-4 w-4" aria-hidden="true" />
-                    Area Logo
+                    Area Logo (Transparan)
                   </span>
                 )}
               </div>
@@ -129,7 +129,7 @@ export function SiteSettingsManager({
               </div>
             </div>
             <p className="text-[11px] text-slate-500">
-              Tidak ada teks tambahan di samping gambar. Ruang putih di kiri Navbar akan menyesuaikan lebar gambar logo Anda secara proporsional.
+              Logo tampil langsung tanpa kotak putih di atas latar biru Navbar (`#1E6CC7`). Disarankan memakai PNG/SVG transparan berwarna terang/putih agar kontras maksimal.
             </p>
           </div>
 

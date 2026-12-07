@@ -1,7 +1,7 @@
 import { asc, desc } from "drizzle-orm";
 import type { Metadata } from "next";
 import { CmsManager } from "@/components/admin/CmsManager";
-import { db } from "@/db";
+import { dbRead as db } from "@/db";
 import {
   banners,
   eResources,

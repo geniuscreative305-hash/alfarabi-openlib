@@ -68,16 +68,14 @@ export function AdminSidebar({
       <div className="sticky top-0 z-30 flex items-center justify-between bg-brand-deep px-4 py-3 text-white shadow-md lg:hidden">
         <Link href="/admin" className="flex items-center gap-2">
           {siteSettings?.logoUrl ? (
-            <span className="flex h-9 max-w-[160px] items-center justify-center overflow-hidden rounded-lg bg-white px-2 py-1 shadow-sm">
-              <img
-                src={siteSettings.logoUrl}
-                alt="Logo Admin"
-                className="h-full w-auto max-w-full object-contain"
-              />
-            </span>
+            <img
+              src={siteSettings.logoUrl}
+              alt="Logo Admin"
+              className="h-9 w-auto max-w-[165px] object-contain"
+            />
           ) : (
             <>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-brand-deep">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 text-white">
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               </span>
               <span className="font-heading text-sm font-bold text-white">Panel Admin</span>
@@ -142,7 +140,7 @@ export function AdminSidebar({
         <div className="bg-brand-deep px-5 py-5 text-white">
           <Link
             href="/admin"
-            className="flex h-11 w-full items-center justify-center overflow-hidden rounded-xl bg-white px-3 py-1.5 shadow-sm"
+            className="flex h-11 w-full items-center justify-start overflow-hidden"
           >
             {siteSettings?.logoUrl ? (
               <img
@@ -151,8 +149,10 @@ export function AdminSidebar({
                 className="h-full w-auto max-w-full object-contain"
               />
             ) : (
-              <span className="flex items-center gap-2 text-brand-deep">
-                <BookOpen className="h-5 w-5" aria-hidden="true" />
+              <span className="flex items-center gap-2 text-white">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15">
+                  <BookOpen className="h-4 w-4" aria-hidden="true" />
+                </span>
                 <span className="font-heading text-sm font-extrabold">Panel Pustakawan</span>
               </span>
             )}

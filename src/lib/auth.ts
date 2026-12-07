@@ -4,7 +4,8 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { db } from "@/db";
+import { cache } from "react";
+import { db, dbRead } from "@/db";
 import { sessions, users } from "@/db/schema";
 
 export const SESSION_COOKIE_NAME = "af_session";
@@ -110,7 +111,7 @@ export async function clearSessionCookie(): Promise<void> {
   });
 }
 
-export async function getSession(): Promise<AuthSession | null> {
+export const getSession = cache(async (): Promise<AuthSession | null> => {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
@@ -126,7 +127,7 @@ export async function getSession(): Promise<AuthSession | null> {
     const tokenHash = hashSessionToken(token);
     const now = new Date();
 
-    const rows = await db
+    const rows = await dbRead
       .select({
         sessionId: sessions.id,
         expiresAt: sessions.expiresAt,
@@ -169,7 +170,7 @@ export async function getSession(): Promise<AuthSession | null> {
   } catch {
     return null;
   }
-}
+});
 
 export async function revokeCurrentSession(): Promise<string | null> {
   try {

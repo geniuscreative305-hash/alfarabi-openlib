@@ -1,7 +1,7 @@
 import { asc, desc, eq, isNull } from "drizzle-orm";
 import type { Metadata } from "next";
 import { CatalogManager } from "@/components/admin/CatalogManager";
-import { db } from "@/db";
+import { dbRead as db } from "@/db";
 import { books, categories } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
 

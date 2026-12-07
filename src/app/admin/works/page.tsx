@@ -1,7 +1,7 @@
 import { desc, eq, isNull } from "drizzle-orm";
 import type { Metadata } from "next";
 import { WorksManager } from "@/components/admin/WorksManager";
-import { db } from "@/db";
+import { dbRead as db } from "@/db";
 import { academicWorks, users } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
 
