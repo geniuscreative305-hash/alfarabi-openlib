@@ -2,7 +2,7 @@ import { BookOpen, Download, Eye, GraduationCap, Search, Upload } from "lucide-r
 import type { Metadata } from "next";
 import Link from "next/link";
 import { searchApprovedWorks } from "@/lib/queries";
-import { getWorkTypeLabel, WORK_TYPE_LABELS } from "@/lib/work-labels";
+import { getWorkTypeLabel, PRODI_OPTIONS, WORK_TYPE_LABELS } from "@/lib/work-labels";
 
 export const metadata: Metadata = {
   title: "Repositori Karya Ilmiah",
@@ -21,8 +21,6 @@ interface WorksPageProps {
     page?: string;
   }>;
 }
-
-const PRODI_OPTIONS = ["Prodi 1", "Prodi 2", "Prodi 3", "Prodi 4", "Prodi 5"];
 
 export default async function AcademicWorksPage({ searchParams }: WorksPageProps) {
   const sp = await searchParams;

@@ -1,3 +1,13 @@
+export const PRODI_OPTIONS = ["PIAUD", "MPI", "BKPI", "MBS", "HKI"] as const;
+
+export const PRODI_CODE_MAP: Record<string, string> = {
+  "1": "PIAUD",
+  "2": "MPI",
+  "3": "BKPI",
+  "4": "MBS",
+  "5": "HKI",
+};
+
 export const WORK_TYPE_LABELS: Record<string, string> = {
   SKRIPSI: "Skripsi",
   TESIS: "Tesis",

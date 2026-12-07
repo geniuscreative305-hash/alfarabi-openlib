@@ -32,6 +32,7 @@ import {
   getWorkStatusBadgeClass,
   getWorkStatusLabel,
   getWorkTypeLabel,
+  PRODI_OPTIONS,
   WORK_TYPE_LABELS,
 } from "@/lib/work-labels";
 
@@ -71,7 +72,7 @@ export interface AdminWorkRow {
 const EMPTY_FORM = {
   authorName: "",
   authorNim: "",
-  prodi: "Prodi 1",
+  prodi: "PIAUD",
   semester: "",
   workType: "SKRIPSI" as AdminWorkRow["workType"],
   title: "",
@@ -140,7 +141,7 @@ export function WorksManager({ works }: { works: AdminWorkRow[] }) {
     setForm({
       authorName: w.authorName,
       authorNim: w.authorNim ?? "",
-      prodi: w.prodi || "Prodi 1",
+      prodi: w.prodi || "PIAUD",
       semester: w.semester || "",
       workType: w.workType,
       title: w.title,
@@ -536,13 +537,22 @@ export function WorksManager({ works }: { works: AdminWorkRow[] }) {
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Program Studi <span className="text-rose-600">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <select
                     required
                     value={form.prodi}
                     onChange={(e) => setForm({ ...form, prodi: e.target.value })}
                     className="af-input"
-                  />
+                  >
+                    {PRODI_OPTIONS.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                    {form.prodi &&
+                      !(PRODI_OPTIONS as readonly string[]).includes(form.prodi) && (
+                        <option value={form.prodi}>{form.prodi}</option>
+                      )}
+                  </select>
                 </div>
 
                 <div>

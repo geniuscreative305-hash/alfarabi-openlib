@@ -17,11 +17,16 @@ interface MinimalStudentRecord {
 }
 
 const PRODI_LABEL_MAP: Record<string, string> = {
-  "1": "Prodi 1",
-  "2": "Prodi 2",
-  "3": "Prodi 3",
-  "4": "Prodi 4",
-  "5": "Prodi 5",
+  "1": "PIAUD",
+  "2": "MPI",
+  "3": "BKPI",
+  "4": "MBS",
+  "5": "HKI",
+  "Prodi 1": "PIAUD",
+  "Prodi 2": "MPI",
+  "Prodi 3": "BKPI",
+  "Prodi 4": "MBS",
+  "Prodi 5": "HKI",
 };
 
 const BLOCKED_PLACEHOLDER_NIMS = new Set(["11500000000000"]);
@@ -223,11 +228,14 @@ async function runImport() {
     const rawJson = fs.readFileSync(targetPath, "utf8");
     const parsed = JSON.parse(rawJson) as MinimalStudentRecord[];
     records = parsed
-      .map((item) => ({
-        nim: String(item.nim ?? "").trim(),
-        prodi: String(item.prodi ?? "").trim() || "Prodi -",
-        semester: String(item.semester ?? "").trim() || "Semester 1",
-      }))
+      .map((item) => {
+        const rawProdi = String(item.prodi ?? "").trim();
+        return {
+          nim: String(item.nim ?? "").trim(),
+          prodi: PRODI_LABEL_MAP[rawProdi] ?? (rawProdi || "-"),
+          semester: String(item.semester ?? "").trim() || "Semester 1",
+        };
+      })
       .filter((item) => Boolean(item.nim) && !BLOCKED_PLACEHOLDER_NIMS.has(item.nim));
   }
 

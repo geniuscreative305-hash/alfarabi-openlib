@@ -31,6 +31,7 @@ import {
   getWorkStatusLabel,
   getWorkTypeLabel,
   isThesisWorkType,
+  PRODI_OPTIONS,
   REQUIRED_THESIS_SECTION_CODES,
   WORK_TYPE_LABELS,
 } from "@/lib/work-labels";
@@ -92,7 +93,7 @@ export function StudentWorksPanel({
 
   const [form, setForm] = useState({
     authorName: defaultAuthorName,
-    prodi: defaultProdi || "Prodi 1",
+    prodi: defaultProdi || "PIAUD",
     semester: defaultSemester || "",
     workType: "SKRIPSI" as StudentWorkItem["workType"],
     title: "",
@@ -108,7 +109,7 @@ export function StudentWorksPanel({
     setEditingId(null);
     setForm({
       authorName: defaultAuthorName,
-      prodi: defaultProdi || "Prodi 1",
+      prodi: defaultProdi || "PIAUD",
       semester: defaultSemester || "",
       workType: "SKRIPSI",
       title: "",
@@ -126,7 +127,7 @@ export function StudentWorksPanel({
     setEditingId(work.id);
     setForm({
       authorName: work.authorName,
-      prodi: work.prodi || defaultProdi || "Prodi 1",
+      prodi: work.prodi || defaultProdi || "PIAUD",
       semester: work.semester || defaultSemester || "",
       workType: work.workType,
       title: work.title,
@@ -405,14 +406,22 @@ export function StudentWorksPanel({
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Program Studi <span className="text-rose-600">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <select
                     required
                     value={form.prodi}
                     onChange={(e) => setForm({ ...form, prodi: e.target.value })}
-                    placeholder="Prodi 1"
                     className="af-input"
-                  />
+                  >
+                    {PRODI_OPTIONS.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                    {form.prodi &&
+                      !(PRODI_OPTIONS as readonly string[]).includes(form.prodi) && (
+                        <option value={form.prodi}>{form.prodi}</option>
+                      )}
+                  </select>
                 </div>
 
                 <div>
