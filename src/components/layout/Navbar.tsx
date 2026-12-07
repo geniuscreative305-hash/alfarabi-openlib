@@ -78,19 +78,19 @@ export function Navbar({
       <header className="sticky top-0 z-40 px-3 pt-3 sm:px-6 lg:px-8">
         <nav
           aria-label="Navigasi utama"
-          className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 rounded-2xl bg-brand-deep px-3.5 py-2.5 text-white shadow-floating sm:px-5"
+          className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 rounded-2xl bg-brand-deep px-4 py-1.5 text-white shadow-floating sm:px-5 sm:py-2"
         >
           {/* Brand Image-Only Logo Slot (transparent background) */}
           <Link
             href="/"
             aria-label={siteSettings?.siteName || "Al Farabi Open Library"}
-            className="flex h-10 shrink-0 items-center transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:h-11"
+            className="flex h-12 shrink-0 items-center px-1 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:h-14"
           >
             {siteSettings?.logoUrl ? (
               <img
                 src={siteSettings.logoUrl}
                 alt={siteSettings.siteName || "Al Farabi Open Library"}
-                className="h-full w-auto max-w-[180px] object-contain sm:max-w-[215px]"
+                className="h-full w-auto max-w-[205px] object-contain sm:max-w-[240px]"
               />
             ) : (
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white">

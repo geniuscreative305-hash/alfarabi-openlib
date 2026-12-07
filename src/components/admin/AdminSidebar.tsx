@@ -65,13 +65,13 @@ export function AdminSidebar({
   return (
     <>
       {/* Mobile Header */}
-      <div className="sticky top-0 z-30 flex items-center justify-between bg-brand-deep px-4 py-3 text-white shadow-md lg:hidden">
+      <div className="sticky top-0 z-30 flex items-center justify-between bg-brand-deep px-4 py-2 text-white shadow-md lg:hidden">
         <Link href="/admin" className="flex items-center gap-2">
           {siteSettings?.logoUrl ? (
             <img
               src={siteSettings.logoUrl}
               alt="Logo Admin"
-              className="h-9 w-auto max-w-[165px] object-contain"
+              className="h-11 w-auto max-w-[190px] object-contain"
             />
           ) : (
             <>
@@ -140,7 +140,7 @@ export function AdminSidebar({
         <div className="bg-brand-deep px-5 py-5 text-white">
           <Link
             href="/admin"
-            className="flex h-11 w-full items-center justify-start overflow-hidden"
+            className="flex h-14 w-full items-center justify-start overflow-hidden"
           >
             {siteSettings?.logoUrl ? (
               <img

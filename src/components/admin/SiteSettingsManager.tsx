@@ -107,8 +107,8 @@ export function SiteSettingsManager({
             <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
               Pratinjau Slot Logo di Navbar
             </p>
-            <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand-deep px-4 py-2.5 text-white shadow-sm">
-              <div className="flex h-10 max-w-[205px] items-center overflow-hidden">
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand-deep px-4 py-2 text-white shadow-sm">
+              <div className="flex h-14 max-w-[235px] items-center overflow-hidden">
                 {logoUrl ? (
                   <img
                     src={logoUrl}
