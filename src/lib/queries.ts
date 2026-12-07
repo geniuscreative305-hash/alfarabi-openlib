@@ -133,15 +133,25 @@ export async function searchApprovedWorks(params: WorksQueryParams) {
 
   if (
     params.type &&
-    ["SKRIPSI", "TUGAS_AKHIR", "MAKALAH", "ARTIKEL_JURNAL", "PROSIDING", "MODUL", "LAINNYA"].includes(
-      params.type
-    )
+    [
+      "SKRIPSI",
+      "TESIS",
+      "DISERTASI",
+      "TUGAS_AKHIR",
+      "MAKALAH",
+      "ARTIKEL_JURNAL",
+      "PROSIDING",
+      "MODUL",
+      "LAINNYA",
+    ].includes(params.type)
   ) {
     conditions.push(
       eq(
         academicWorks.workType,
         params.type as
           | "SKRIPSI"
+          | "TESIS"
+          | "DISERTASI"
           | "TUGAS_AKHIR"
           | "MAKALAH"
           | "ARTIKEL_JURNAL"

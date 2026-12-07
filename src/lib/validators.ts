@@ -250,6 +250,8 @@ export const userRoleUpdateSchema = z.object({
 
 export const academicWorkTypeValues = [
   "SKRIPSI",
+  "TESIS",
+  "DISERTASI",
   "TUGAS_AKHIR",
   "MAKALAH",
   "ARTIKEL_JURNAL",
@@ -265,7 +267,21 @@ export const academicWorkStatusValues = [
   "REJECTED",
 ] as const;
 
-export const studentWorkSchema = z.object({
+export const workFileInputSchema = z.object({
+  sectionCode: z.string().trim().min(2).max(60),
+  sectionLabel: z.string().trim().min(2, "Label bagian dokumen wajib diisi.").max(140),
+  fileName: z.string().trim().min(2, "Nama berkas wajib diisi.").max(160),
+  fileUrl: z
+    .string()
+    .trim()
+    .refine((v) => isStrictHttpsUrl(v), "URL berkas wajib berupa https:// yang valid."),
+  sortOrder: z.coerce.number().int().min(0).max(999).default(0),
+});
+
+const REQUIRED_THESIS_CODES = ["01_COVER", "04_ABSTRAK_ID", "07_DAFTAR_ISI", "09_BAB_1"];
+const THESIS_TYPES = new Set<string>(["SKRIPSI", "TESIS", "DISERTASI", "TUGAS_AKHIR"]);
+
+const studentWorkBaseSchema = z.object({
   id: z.string().uuid().optional(),
   authorName: z.string().trim().min(3, "Nama penulis minimal 3 karakter.").max(140),
   prodi: z.string().trim().min(2, "Program studi wajib diisi.").max(100),
@@ -280,14 +296,26 @@ export const studentWorkSchema = z.object({
     .int()
     .min(2000, "Tahun karya tidak valid.")
     .max(new Date().getFullYear() + 1, "Tahun karya melebihi batas wajar."),
-  fileUrl: z
-    .string()
-    .trim()
-    .refine((v) => isStrictHttpsUrl(v), "Berkas PDF karya wajib diunggah atau berupa URL https:// yang valid."),
+  files: z.array(workFileInputSchema).min(1, "Unggah minimal 1 berkas PDF dokumen karya.").max(30),
   coverUrl: optionalHttpsSchema,
 });
 
-export const adminWorkSchema = studentWorkSchema.extend({
+export const studentWorkSchema = studentWorkBaseSchema.superRefine((data, ctx) => {
+  if (THESIS_TYPES.has(data.workType)) {
+    const present = new Set(data.files.map((f) => f.sectionCode));
+    const missing = REQUIRED_THESIS_CODES.filter((code) => !present.has(code));
+    if (missing.length > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["files"],
+        message:
+          "Untuk Skripsi/Tesis/Disertasi/Tugas Akhir, wajib mengunggah bagian: Cover, Abstrak (Indonesia), Daftar Isi, dan BAB I - Pendahuluan / Latar Belakang.",
+      });
+    }
+  }
+});
+
+export const adminWorkSchema = studentWorkBaseSchema.extend({
   authorNim: z.string().trim().max(40).optional().nullable(),
   status: z.enum(academicWorkStatusValues).default("APPROVED"),
   reviewerNote: z.string().trim().max(1000).default(""),

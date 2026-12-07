@@ -21,11 +21,17 @@ import {
 import { BlobUploadField } from "@/components/ui/BlobUploadField";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { useToast } from "@/components/ui/ToastProvider";
+import {
+  WorkFilesUploadBuilder,
+  type WorkFileDraft,
+} from "@/components/works/WorkFilesUploadBuilder";
 import { formatDateId } from "@/lib/format";
 import {
   getWorkStatusBadgeClass,
   getWorkStatusLabel,
   getWorkTypeLabel,
+  isThesisWorkType,
+  REQUIRED_THESIS_SECTION_CODES,
   WORK_TYPE_LABELS,
 } from "@/lib/work-labels";
 
@@ -35,13 +41,23 @@ export interface StudentWorkItem {
   authorName: string;
   prodi: string;
   semester: string;
-  workType: "SKRIPSI" | "TUGAS_AKHIR" | "MAKALAH" | "ARTIKEL_JURNAL" | "PROSIDING" | "MODUL" | "LAINNYA";
+  workType:
+    | "SKRIPSI"
+    | "TESIS"
+    | "DISERTASI"
+    | "TUGAS_AKHIR"
+    | "MAKALAH"
+    | "ARTIKEL_JURNAL"
+    | "PROSIDING"
+    | "MODUL"
+    | "LAINNYA";
   title: string;
   abstract: string;
   keywords: string;
   advisor: string;
   publishYear: number;
   fileUrl: string;
+  files: WorkFileDraft[];
   coverUrl: string | null;
   status: "PENDING" | "REVISION" | "APPROVED" | "REJECTED";
   reviewerNote: string;
@@ -84,7 +100,7 @@ export function StudentWorksPanel({
     keywords: "",
     advisor: "",
     publishYear: new Date().getFullYear(),
-    fileUrl: "",
+    files: [] as WorkFileDraft[],
     coverUrl: "",
   });
 
@@ -100,7 +116,7 @@ export function StudentWorksPanel({
       keywords: "",
       advisor: "",
       publishYear: new Date().getFullYear(),
-      fileUrl: "",
+      files: [],
       coverUrl: "",
     });
     setModalOpen(true);
@@ -118,7 +134,7 @@ export function StudentWorksPanel({
       keywords: work.keywords,
       advisor: work.advisor,
       publishYear: work.publishYear,
-      fileUrl: work.fileUrl,
+      files: work.files,
       coverUrl: work.coverUrl ?? "",
     });
     setModalOpen(true);
@@ -126,9 +142,22 @@ export function StudentWorksPanel({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.fileUrl.trim()) {
-      notify("Unggah berkas PDF karya ilmiah terlebih dahulu.", "error");
+    const validFiles = form.files.filter((f) => Boolean(f.fileUrl.trim()));
+    if (validFiles.length === 0) {
+      notify("Unggah minimal 1 berkas PDF karya ilmiah terlebih dahulu.", "error");
       return;
+    }
+
+    if (isThesisWorkType(form.workType)) {
+      const present = new Set(validFiles.map((f) => f.sectionCode));
+      const missing = REQUIRED_THESIS_SECTION_CODES.filter((c) => !present.has(c));
+      if (missing.length > 0) {
+        notify(
+          "Untuk Skripsi/Tesis/Disertasi/Tugas Akhir, wajib mengunggah: Cover, Abstrak (Indonesia), Daftar Isi, dan BAB I - Pendahuluan / Latar Belakang.",
+          "error"
+        );
+        return;
+      }
     }
 
     setSaving(true);
@@ -136,6 +165,7 @@ export function StudentWorksPanel({
       const payload = {
         ...form,
         publishYear: Number(form.publishYear),
+        files: validFiles,
         coverUrl: form.coverUrl || null,
       };
       const res = editingId
@@ -237,7 +267,8 @@ export function StudentWorksPanel({
                     </h3>
                     <p className="text-xs text-slate-600">
                       {work.authorName} &middot; {work.prodi || "-"} &middot; Tahun {work.publishYear}{" "}
-                      &middot; Diajukan {formatDateId(work.createdAt)}
+                      &middot; {work.files.length} berkas PDF &middot; Diajukan{" "}
+                      {formatDateId(work.createdAt)}
                     </p>
                   </div>
 
@@ -441,13 +472,10 @@ export function StudentWorksPanel({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <BlobUploadField
-                    scope="work-pdf"
-                    label="Berkas Dokumen PDF Karya"
-                    helperText="Unggah file PDF naskah karya ilmiah (maks. 20 MB)"
-                    required
-                    value={form.fileUrl}
-                    onChange={(url) => setForm({ ...form, fileUrl: url })}
+                  <WorkFilesUploadBuilder
+                    workType={form.workType}
+                    files={form.files}
+                    onChange={(nextFiles) => setForm({ ...form, files: nextFiles })}
                   />
                 </div>
 

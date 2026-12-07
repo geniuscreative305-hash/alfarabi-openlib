@@ -23,6 +23,10 @@ import {
 import { BlobUploadField } from "@/components/ui/BlobUploadField";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { useToast } from "@/components/ui/ToastProvider";
+import {
+  WorkFilesUploadBuilder,
+  type WorkFileDraft,
+} from "@/components/works/WorkFilesUploadBuilder";
 import { formatDateId } from "@/lib/format";
 import {
   getWorkStatusBadgeClass,
@@ -38,13 +42,23 @@ export interface AdminWorkRow {
   authorNim: string | null;
   prodi: string;
   semester: string;
-  workType: "SKRIPSI" | "TUGAS_AKHIR" | "MAKALAH" | "ARTIKEL_JURNAL" | "PROSIDING" | "MODUL" | "LAINNYA";
+  workType:
+    | "SKRIPSI"
+    | "TESIS"
+    | "DISERTASI"
+    | "TUGAS_AKHIR"
+    | "MAKALAH"
+    | "ARTIKEL_JURNAL"
+    | "PROSIDING"
+    | "MODUL"
+    | "LAINNYA";
   title: string;
   abstract: string;
   keywords: string;
   advisor: string;
   publishYear: number;
   fileUrl: string;
+  files: WorkFileDraft[];
   coverUrl: string | null;
   status: "PENDING" | "REVISION" | "APPROVED" | "REJECTED";
   reviewerNote: string;
@@ -65,7 +79,7 @@ const EMPTY_FORM = {
   keywords: "",
   advisor: "",
   publishYear: new Date().getFullYear(),
-  fileUrl: "",
+  files: [] as WorkFileDraft[],
   coverUrl: "",
   status: "APPROVED" as AdminWorkRow["status"],
   reviewerNote: "",
@@ -134,7 +148,7 @@ export function WorksManager({ works }: { works: AdminWorkRow[] }) {
       keywords: w.keywords,
       advisor: w.advisor,
       publishYear: w.publishYear,
-      fileUrl: w.fileUrl,
+      files: w.files,
       coverUrl: w.coverUrl ?? "",
       status: w.status,
       reviewerNote: w.reviewerNote,
@@ -144,8 +158,9 @@ export function WorksManager({ works }: { works: AdminWorkRow[] }) {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.fileUrl.trim()) {
-      notify("Unggah berkas PDF karya terlebih dahulu.", "error");
+    const validFiles = form.files.filter((f) => Boolean(f.fileUrl.trim()));
+    if (validFiles.length === 0) {
+      notify("Unggah minimal 1 berkas PDF karya terlebih dahulu.", "error");
       return;
     }
     setBusy(true);
@@ -154,6 +169,7 @@ export function WorksManager({ works }: { works: AdminWorkRow[] }) {
         id: editingId ?? undefined,
         ...form,
         publishYear: Number(form.publishYear),
+        files: validFiles,
         coverUrl: form.coverUrl || null,
       });
       notify(res.message, res.ok ? "success" : "error");
@@ -307,7 +323,10 @@ export function WorksManager({ works }: { works: AdminWorkRow[] }) {
                   <p className="text-xs text-slate-600">
                     Penulis: <strong className="text-slate-800">{w.authorName}</strong>
                     {w.authorNim ? ` (NIM ${w.authorNim})` : ""} &middot; {w.prodi || "-"}
-                    {w.semester ? ` · ${w.semester}` : ""} &middot; Tahun {w.publishYear}
+                    {w.semester ? ` · ${w.semester}` : ""} &middot; Tahun {w.publishYear} &middot;{" "}
+                    <span className="font-mono font-semibold text-brand-deep">
+                      {w.files.length} berkas
+                    </span>
                   </p>
 
                   {w.advisor && (
@@ -581,13 +600,10 @@ export function WorksManager({ works }: { works: AdminWorkRow[] }) {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <BlobUploadField
-                    scope="work-pdf"
-                    label="Berkas PDF Karya Ilmiah"
-                    helperText="Unggah PDF melalui Vercel Blob (maks. 20 MB)"
-                    required
-                    value={form.fileUrl}
-                    onChange={(url) => setForm({ ...form, fileUrl: url })}
+                  <WorkFilesUploadBuilder
+                    workType={form.workType}
+                    files={form.files}
+                    onChange={(nextFiles) => setForm({ ...form, files: nextFiles })}
                   />
                 </div>
 

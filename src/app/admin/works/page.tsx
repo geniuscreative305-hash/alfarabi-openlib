@@ -1,8 +1,8 @@
-import { desc, eq, isNull } from "drizzle-orm";
+import { asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Metadata } from "next";
 import { WorksManager } from "@/components/admin/WorksManager";
 import { dbRead as db } from "@/db";
-import { academicWorks, users } from "@/db/schema";
+import { academicWorkFiles, academicWorks, users } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
 
 export const metadata: Metadata = {
@@ -42,6 +42,38 @@ export default async function AdminWorksPage() {
     .where(isNull(academicWorks.deletedAt))
     .orderBy(desc(academicWorks.createdAt));
 
+  const workIds = rows.map((r) => r.id);
+  const allFiles =
+    workIds.length > 0
+      ? await db
+          .select()
+          .from(academicWorkFiles)
+          .where(inArray(academicWorkFiles.workId, workIds))
+          .orderBy(asc(academicWorkFiles.sortOrder))
+      : [];
+
+  const filesMap = new Map<
+    string,
+    Array<{
+      sectionCode: string;
+      sectionLabel: string;
+      fileName: string;
+      fileUrl: string;
+      sortOrder: number;
+    }>
+  >();
+  for (const f of allFiles) {
+    const arr = filesMap.get(f.workId) ?? [];
+    arr.push({
+      sectionCode: f.sectionCode,
+      sectionLabel: f.sectionLabel,
+      fileName: f.fileName,
+      fileUrl: f.fileUrl,
+      sortOrder: f.sortOrder,
+    });
+    filesMap.set(f.workId, arr);
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -49,17 +81,25 @@ export default async function AdminWorksPage() {
           Karya Ilmiah &amp; Moderasi Repositori
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Kurasi karya yang diunggah mahasiswa (setujui, minta revisi, atau tolak) serta unggah atau sunting karya ilmiah secara langsung.
+          Kurasi karya yang diunggah mahasiswa (setujui, minta revisi, atau tolak) serta unggah atau sunting berkas karya ilmiah per bagian secara langsung.
         </p>
       </div>
 
       <WorksManager
         works={rows.map((r) => ({
           ...r,
+          files: filesMap.get(r.id) ?? [
+            {
+              sectionCode: "17_FULLTEXT",
+              sectionLabel: "17. Naskah Utama / Full Text",
+              fileName: "naskah_utama.pdf",
+              fileUrl: r.fileUrl,
+              sortOrder: 17,
+            },
+          ],
           createdAt: r.createdAt.toISOString(),
         }))}
       />
     </div>
   );
 }
-

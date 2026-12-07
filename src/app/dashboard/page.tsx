@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { BookOpen, CalendarClock, CreditCard, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,6 +7,7 @@ import { MemberQrCard } from "@/components/dashboard/MemberQrCard";
 import { StudentWorksPanel } from "@/components/dashboard/StudentWorksPanel";
 import { dbRead as db } from "@/db";
 import {
+  academicWorkFiles,
   academicWorks,
   bookmarks,
   bookRequests,
@@ -91,14 +92,48 @@ export default async function MemberDashboardPage() {
     .map((l) => l.bookId);
 
   const booksWithHolds = new Set<string>();
-  if (activeBookIds.length > 0) {
-    const holdRows = await db
-      .select({ bookId: loans.bookId })
-      .from(loans)
-      .where(and(inArray(loans.bookId, activeBookIds), eq(loans.status, "HOLD")));
-    for (const r of holdRows) {
-      booksWithHolds.add(r.bookId);
-    }
+  const userWorkIds = userWorks.map((w) => w.id);
+
+  const [holdRows, workFileRows] = await Promise.all([
+    activeBookIds.length > 0
+      ? db
+          .select({ bookId: loans.bookId })
+          .from(loans)
+          .where(and(inArray(loans.bookId, activeBookIds), eq(loans.status, "HOLD")))
+      : Promise.resolve([]),
+    userWorkIds.length > 0
+      ? db
+          .select()
+          .from(academicWorkFiles)
+          .where(inArray(academicWorkFiles.workId, userWorkIds))
+          .orderBy(asc(academicWorkFiles.sortOrder))
+      : Promise.resolve([]),
+  ]);
+
+  for (const r of holdRows) {
+    booksWithHolds.add(r.bookId);
+  }
+
+  const workFilesMap = new Map<
+    string,
+    Array<{
+      sectionCode: string;
+      sectionLabel: string;
+      fileName: string;
+      fileUrl: string;
+      sortOrder: number;
+    }>
+  >();
+  for (const wf of workFileRows) {
+    const arr = workFilesMap.get(wf.workId) ?? [];
+    arr.push({
+      sectionCode: wf.sectionCode,
+      sectionLabel: wf.sectionLabel,
+      fileName: wf.fileName,
+      fileUrl: wf.fileUrl,
+      sortOrder: wf.sortOrder,
+    });
+    workFilesMap.set(wf.workId, arr);
   }
 
   const now = new Date();
@@ -224,6 +259,15 @@ export default async function MemberDashboardPage() {
           advisor: w.advisor,
           publishYear: w.publishYear,
           fileUrl: w.fileUrl,
+          files: workFilesMap.get(w.id) ?? [
+            {
+              sectionCode: "17_FULLTEXT",
+              sectionLabel: "17. Naskah Utama / Full Text",
+              fileName: "naskah_utama.pdf",
+              fileUrl: w.fileUrl,
+              sortOrder: 17,
+            },
+          ],
           coverUrl: w.coverUrl,
           status: w.status,
           reviewerNote: w.reviewerNote,

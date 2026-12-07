@@ -1,5 +1,5 @@
 # Catatan Revisi Aktif
 
-Seluruh revisi v1.2.0 (modul Repositori Karya Ilmiah Mahasiswa + moderasi/edit Admin, unggah berkas Vercel Blob di Katalog/CMS/Karya/Branding, serta Pengaturan Situs untuk Logo Web & Favicon dinamis) telah selesai dieksekusi, diuji, dan disinkronkan ke Zona Bawah `prd.md`.
+Seluruh revisi v1.3.0 (multi-file per bagian karya ilmiah, bagian wajib Skripsi/Tesis/Disertasi/Tugas Akhir, gerbang `Perlu Login` khusus Karya Ilmiah, tombol Unduh RIS & BibTeX, serta Resume AI dan Komparasi AI) telah selesai dieksekusi, diterapkan ke Neon PostgreSQL, dan disinkronkan ke Zona Bawah `prd.md`.
 
 Berkas ini siap digunakan kembali untuk draf revisi berikutnya.

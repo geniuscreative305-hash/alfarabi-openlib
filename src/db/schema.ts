@@ -36,6 +36,8 @@ export const eventStatusEnum = pgEnum("event_status", ["OPEN", "CLOSED"]);
 export const visitTypeEnum = pgEnum("visit_type", ["PHYSICAL_CHECKIN", "DIGITAL_ACCESS"]);
 export const academicWorkTypeEnum = pgEnum("academic_work_type", [
   "SKRIPSI",
+  "TESIS",
+  "DISERTASI",
   "TUGAS_AKHIR",
   "MAKALAH",
   "ARTIKEL_JURNAL",
@@ -373,6 +375,24 @@ export const auditLogs = pgTable(
   ]
 );
 
+export interface WorkAiResume {
+  summary: string;
+  objective: string;
+  methodology: string;
+  keyFindings: string[];
+  contribution: string;
+  providerMode: "GEMINI" | "GATEWAY" | "OPENAI" | "LOCAL";
+}
+
+export interface WorkAiComparison {
+  overview: string;
+  similarities: string[];
+  differences: string[];
+  methodologyComparison: string;
+  researchGap: string;
+  providerMode: "GEMINI" | "GATEWAY" | "OPENAI" | "LOCAL";
+}
+
 export const academicWorks = pgTable(
   "academic_works",
   {
@@ -397,6 +417,8 @@ export const academicWorks = pgTable(
     reviewerNote: text("reviewer_note").notNull().default(""),
     reviewedBy: uuid("reviewed_by").references(() => users.id, { onDelete: "set null" }),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    aiResume: jsonb("ai_resume").$type<WorkAiResume | null>(),
+    aiResumeGeneratedAt: timestamp("ai_resume_generated_at", { withTimezone: true }),
     viewCount: integer("view_count").notNull().default(0),
     downloadCount: integer("download_count").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -409,6 +431,42 @@ export const academicWorks = pgTable(
     index("academic_works_title_idx").on(table.title),
     index("academic_works_year_idx").on(table.publishYear),
   ]
+);
+
+export const academicWorkFiles = pgTable(
+  "academic_work_files",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workId: uuid("work_id")
+      .notNull()
+      .references(() => academicWorks.id, { onDelete: "cascade" }),
+    sectionCode: text("section_code").notNull(),
+    sectionLabel: text("section_label").notNull(),
+    fileName: text("file_name").notNull(),
+    fileUrl: text("file_url").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    downloadCount: integer("download_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("academic_work_files_work_order_idx").on(table.workId, table.sortOrder)]
+);
+
+export const workComparisons = pgTable(
+  "work_comparisons",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    sourceWorkId: uuid("source_work_id")
+      .notNull()
+      .references(() => academicWorks.id, { onDelete: "cascade" }),
+    targetWorkId: uuid("target_work_id")
+      .notNull()
+      .references(() => academicWorks.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    comparison: jsonb("comparison").$type<WorkAiComparison>().notNull(),
+    providerMode: text("provider_mode").notNull().default("LOCAL"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("work_comparisons_source_idx").on(table.sourceWorkId, table.createdAt)]
 );
 
 export const siteSettings = pgTable("site_settings", {
@@ -440,5 +498,7 @@ export type EResource = typeof eResources.$inferSelect;
 export type OperationalHour = typeof operationalHours.$inferSelect;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type AcademicWork = typeof academicWorks.$inferSelect;
+export type AcademicWorkFile = typeof academicWorkFiles.$inferSelect;
+export type WorkComparison = typeof workComparisons.$inferSelect;
 export type SiteSetting = typeof siteSettings.$inferSelect;
 

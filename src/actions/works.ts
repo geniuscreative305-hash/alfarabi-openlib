@@ -2,8 +2,8 @@
 
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath, revalidateTag } from "next/cache";
-import { db } from "@/db";
-import { academicWorks, dailyVisits } from "@/db/schema";
+import { db, dbRead } from "@/db";
+import { academicWorkFiles, academicWorks, dailyVisits } from "@/db/schema";
 import { getSession, requireAuth, requireRole } from "@/lib/auth";
 import { deleteBlobIfManaged } from "@/lib/blob-server";
 import { CACHE_TAGS } from "@/lib/queries";
@@ -39,15 +39,17 @@ export async function submitAcademicWorkAction(
 
     const parsed = studentWorkSchema.safeParse(input);
     if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0]?.message;
       return {
         ok: false,
-        message: "Periksa kembali data karya ilmiah Anda.",
+        message: firstIssue ?? "Periksa kembali data dan berkas wajib karya ilmiah Anda.",
         fieldErrors: parsed.error.flatten().fieldErrors,
       };
     }
 
     const d = parsed.data;
     const coverUrl = normalizeOptionalHttpsUrl(d.coverUrl);
+    const primaryFileUrl = d.files[0].fileUrl;
 
     const created = await db.transaction(async (tx) => {
       const workCode = await generateNextWorkCode(tx);
@@ -66,12 +68,24 @@ export async function submitAcademicWorkAction(
           keywords: d.keywords,
           advisor: d.advisor,
           publishYear: d.publishYear,
-          fileUrl: d.fileUrl,
+          fileUrl: primaryFileUrl,
           coverUrl,
           status: "PENDING",
           reviewerNote: "",
         })
         .returning({ id: academicWorks.id, workCode: academicWorks.workCode });
+
+      await tx.insert(academicWorkFiles).values(
+        d.files.map((f, idx) => ({
+          workId: inserted.id,
+          sectionCode: f.sectionCode,
+          sectionLabel: f.sectionLabel,
+          fileName: f.fileName,
+          fileUrl: f.fileUrl,
+          sortOrder: f.sortOrder || idx + 1,
+        }))
+      );
+
       return inserted;
     });
 
@@ -80,7 +94,12 @@ export async function submitAcademicWorkAction(
       action: "WORK_SUBMIT",
       targetType: "academic_work",
       targetId: created.id,
-      metadata: { workCode: created.workCode, title: d.title, workType: d.workType },
+      metadata: {
+        workCode: created.workCode,
+        title: d.title,
+        workType: d.workType,
+        fileCount: d.files.length,
+      },
       ipAddress: await getClientIp(),
     });
 
@@ -88,7 +107,7 @@ export async function submitAcademicWorkAction(
     revalidatePath("/admin/works");
     return {
       ok: true,
-      message: `Karya ilmiah berhasil diajukan (${created.workCode}) dan menunggu kurasi pustakawan.`,
+      message: `Karya ilmiah berhasil diajukan (${created.workCode}, ${d.files.length} berkas) dan menunggu kurasi pustakawan.`,
       data: { workCode: created.workCode },
     };
   } catch (err) {
@@ -115,9 +134,10 @@ export async function updateOwnAcademicWorkAction(
 
     const parsed = studentWorkSchema.safeParse(input);
     if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0]?.message;
       return {
         ok: false,
-        message: "Periksa kembali data perbaikan karya Anda.",
+        message: firstIssue ?? "Periksa kembali data perbaikan karya Anda.",
         fieldErrors: parsed.error.flatten().fieldErrors,
       };
     }
@@ -145,31 +165,54 @@ export async function updateOwnAcademicWorkAction(
       };
     }
 
+    const oldFiles = await db
+      .select({ fileUrl: academicWorkFiles.fileUrl })
+      .from(academicWorkFiles)
+      .where(eq(academicWorkFiles.workId, workId));
+
     const d = parsed.data;
     const coverUrl = normalizeOptionalHttpsUrl(d.coverUrl);
+    const primaryFileUrl = d.files[0].fileUrl;
 
-    await db
-      .update(academicWorks)
-      .set({
-        authorName: d.authorName,
-        prodi: d.prodi,
-        semester: d.semester,
-        workType: d.workType,
-        title: d.title,
-        abstract: d.abstract,
-        keywords: d.keywords,
-        advisor: d.advisor,
-        publishYear: d.publishYear,
-        fileUrl: d.fileUrl,
-        coverUrl,
-        status: "PENDING",
-        reviewerNote: "",
-        updatedAt: new Date(),
-      })
-      .where(eq(academicWorks.id, workId));
+    await db.transaction(async (tx) => {
+      await tx
+        .update(academicWorks)
+        .set({
+          authorName: d.authorName,
+          prodi: d.prodi,
+          semester: d.semester,
+          workType: d.workType,
+          title: d.title,
+          abstract: d.abstract,
+          keywords: d.keywords,
+          advisor: d.advisor,
+          publishYear: d.publishYear,
+          fileUrl: primaryFileUrl,
+          coverUrl,
+          status: "PENDING",
+          reviewerNote: "",
+          updatedAt: new Date(),
+        })
+        .where(eq(academicWorks.id, workId));
 
-    if (existing.fileUrl !== d.fileUrl) {
-      await deleteBlobIfManaged(existing.fileUrl);
+      await tx.delete(academicWorkFiles).where(eq(academicWorkFiles.workId, workId));
+      await tx.insert(academicWorkFiles).values(
+        d.files.map((f, idx) => ({
+          workId,
+          sectionCode: f.sectionCode,
+          sectionLabel: f.sectionLabel,
+          fileName: f.fileName,
+          fileUrl: f.fileUrl,
+          sortOrder: f.sortOrder || idx + 1,
+        }))
+      );
+    });
+
+    const keptUrls = new Set(d.files.map((f) => f.fileUrl));
+    for (const old of oldFiles) {
+      if (!keptUrls.has(old.fileUrl)) {
+        await deleteBlobIfManaged(old.fileUrl);
+      }
     }
     if (existing.coverUrl && existing.coverUrl !== coverUrl) {
       await deleteBlobIfManaged(existing.coverUrl);
@@ -180,7 +223,7 @@ export async function updateOwnAcademicWorkAction(
       action: "WORK_RESUBMIT",
       targetType: "academic_work",
       targetId: workId,
-      metadata: { title: d.title },
+      metadata: { title: d.title, fileCount: d.files.length },
       ipAddress: await getClientIp(),
     });
 
@@ -256,15 +299,17 @@ export async function adminSaveAcademicWorkAction(
     const session = await requireRole(["ADMIN", "STAFF"]);
     const parsed = adminWorkSchema.safeParse(input);
     if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0]?.message;
       return {
         ok: false,
-        message: "Data karya ilmiah belum valid.",
+        message: firstIssue ?? "Data karya ilmiah belum valid.",
         fieldErrors: parsed.error.flatten().fieldErrors,
       };
     }
 
     const d = parsed.data;
     const coverUrl = normalizeOptionalHttpsUrl(d.coverUrl);
+    const primaryFileUrl = d.files[0].fileUrl;
 
     if (d.id) {
       const [existing] = await db
@@ -277,31 +322,56 @@ export async function adminSaveAcademicWorkAction(
         return { ok: false, message: "Karya tidak ditemukan." };
       }
 
-      await db
-        .update(academicWorks)
-        .set({
-          authorName: d.authorName,
-          authorNim: d.authorNim?.trim() || null,
-          prodi: d.prodi,
-          semester: d.semester,
-          workType: d.workType,
-          title: d.title,
-          abstract: d.abstract,
-          keywords: d.keywords,
-          advisor: d.advisor,
-          publishYear: d.publishYear,
-          fileUrl: d.fileUrl,
-          coverUrl,
-          status: d.status,
-          reviewerNote: d.reviewerNote,
-          reviewedBy: session.user.id,
-          reviewedAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .where(eq(academicWorks.id, d.id));
+      const oldFiles = await db
+        .select({ fileUrl: academicWorkFiles.fileUrl, downloadCount: academicWorkFiles.downloadCount })
+        .from(academicWorkFiles)
+        .where(eq(academicWorkFiles.workId, d.id));
 
-      if (existing.fileUrl !== d.fileUrl) {
-        await deleteBlobIfManaged(existing.fileUrl);
+      const oldCountMap = new Map(oldFiles.map((f) => [f.fileUrl, f.downloadCount]));
+
+      await db.transaction(async (tx) => {
+        await tx
+          .update(academicWorks)
+          .set({
+            authorName: d.authorName,
+            authorNim: d.authorNim?.trim() || null,
+            prodi: d.prodi,
+            semester: d.semester,
+            workType: d.workType,
+            title: d.title,
+            abstract: d.abstract,
+            keywords: d.keywords,
+            advisor: d.advisor,
+            publishYear: d.publishYear,
+            fileUrl: primaryFileUrl,
+            coverUrl,
+            status: d.status,
+            reviewerNote: d.reviewerNote,
+            reviewedBy: session.user.id,
+            reviewedAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .where(eq(academicWorks.id, d.id!));
+
+        await tx.delete(academicWorkFiles).where(eq(academicWorkFiles.workId, d.id!));
+        await tx.insert(academicWorkFiles).values(
+          d.files.map((f, idx) => ({
+            workId: d.id!,
+            sectionCode: f.sectionCode,
+            sectionLabel: f.sectionLabel,
+            fileName: f.fileName,
+            fileUrl: f.fileUrl,
+            sortOrder: f.sortOrder || idx + 1,
+            downloadCount: oldCountMap.get(f.fileUrl) ?? 0,
+          }))
+        );
+      });
+
+      const keptUrls = new Set(d.files.map((f) => f.fileUrl));
+      for (const old of oldFiles) {
+        if (!keptUrls.has(old.fileUrl)) {
+          await deleteBlobIfManaged(old.fileUrl);
+        }
       }
       if (existing.coverUrl && existing.coverUrl !== coverUrl) {
         await deleteBlobIfManaged(existing.coverUrl);
@@ -312,7 +382,7 @@ export async function adminSaveAcademicWorkAction(
         action: "ADMIN_WORK_UPDATE",
         targetType: "academic_work",
         targetId: d.id,
-        metadata: { title: d.title, status: d.status },
+        metadata: { title: d.title, status: d.status, fileCount: d.files.length },
         ipAddress: await getClientIp(),
       });
     } else {
@@ -333,7 +403,7 @@ export async function adminSaveAcademicWorkAction(
             keywords: d.keywords,
             advisor: d.advisor,
             publishYear: d.publishYear,
-            fileUrl: d.fileUrl,
+            fileUrl: primaryFileUrl,
             coverUrl,
             status: d.status,
             reviewerNote: d.reviewerNote,
@@ -341,6 +411,18 @@ export async function adminSaveAcademicWorkAction(
             reviewedAt: new Date(),
           })
           .returning({ id: academicWorks.id, workCode: academicWorks.workCode });
+
+        await tx.insert(academicWorkFiles).values(
+          d.files.map((f, idx) => ({
+            workId: inserted.id,
+            sectionCode: f.sectionCode,
+            sectionLabel: f.sectionLabel,
+            fileName: f.fileName,
+            fileUrl: f.fileUrl,
+            sortOrder: f.sortOrder || idx + 1,
+          }))
+        );
+
         return inserted;
       });
 
@@ -349,7 +431,12 @@ export async function adminSaveAcademicWorkAction(
         action: "ADMIN_WORK_CREATE",
         targetType: "academic_work",
         targetId: created.id,
-        metadata: { workCode: created.workCode, title: d.title, status: d.status },
+        metadata: {
+          workCode: created.workCode,
+          title: d.title,
+          status: d.status,
+          fileCount: d.files.length,
+        },
         ipAddress: await getClientIp(),
       });
     }
@@ -357,11 +444,14 @@ export async function adminSaveAcademicWorkAction(
     revalidateTag(CACHE_TAGS.works);
     revalidatePath("/");
     revalidatePath("/karya");
+    if (d.id) revalidatePath(`/karya/${d.id}`);
     revalidatePath("/dashboard");
     revalidatePath("/admin/works");
     return {
       ok: true,
-      message: d.id ? "Perubahan karya ilmiah berhasil disimpan." : "Karya ilmiah baru berhasil diterbitkan.",
+      message: d.id
+        ? "Perubahan karya ilmiah dan daftar berkas berhasil disimpan."
+        : "Karya ilmiah baru berhasil diterbitkan.",
     };
   } catch (err) {
     console.error("[adminSaveAcademicWorkAction] Error:", err);
@@ -473,11 +563,34 @@ export async function adminArchiveWorkAction(workId: string): Promise<ActionResu
   }
 }
 
-export async function recordWorkDownloadAction(workId: string): Promise<ActionResult<{ fileUrl: string }>> {
+/**
+ * Unduh berkas digital karya ilmiah per bagian (WAJIB LOGIN).
+ * Pengunjung tanpa login tidak pernah menerima URL berkas asli.
+ */
+export async function downloadWorkFileAction(
+  workId: string,
+  fileId?: string | null
+): Promise<ActionResult<{ fileUrl: string; fileName: string }>> {
   try {
-    const [work] = await db
+    const session = await getSession();
+    if (!session) {
+      return {
+        ok: false,
+        message: "Silakan masuk terlebih dahulu untuk mengunduh berkas karya ilmiah.",
+      };
+    }
+
+    if (session.user.mustChangePassword) {
+      return {
+        ok: false,
+        message: "Ganti kata sandi bawaan Anda terlebih dahulu sebelum mengunduh berkas.",
+      };
+    }
+
+    const [work] = await dbRead
       .select({
         id: academicWorks.id,
+        userId: academicWorks.userId,
         fileUrl: academicWorks.fileUrl,
         status: academicWorks.status,
       })
@@ -485,30 +598,72 @@ export async function recordWorkDownloadAction(workId: string): Promise<ActionRe
       .where(and(eq(academicWorks.id, workId), isNull(academicWorks.deletedAt)))
       .limit(1);
 
-    if (!work || work.status !== "APPROVED") {
-      return { ok: false, message: "Berkas karya tidak tersedia." };
+    const isPrivileged =
+      session.user.role === "ADMIN" ||
+      session.user.role === "STAFF" ||
+      work?.userId === session.user.id;
+
+    if (!work || (work.status !== "APPROVED" && !isPrivileged)) {
+      return { ok: false, message: "Berkas karya ilmiah tidak tersedia." };
     }
 
-    const session = await getSession();
+    let resolvedUrl = work.fileUrl;
+    let resolvedFileName = "dokumen_karya.pdf";
 
-    await Promise.all([
-      db
-        .update(academicWorks)
-        .set({ downloadCount: sql`${academicWorks.downloadCount} + 1` })
-        .where(eq(academicWorks.id, workId)),
-      db.insert(dailyVisits).values({
-        userId: session?.user.id ?? null,
-        memberCode: session?.user.memberCode ?? null,
-        visitType: "DIGITAL_ACCESS",
-        zoneName: "Repositori Karya Ilmiah",
-      }),
-    ]);
+    if (fileId) {
+      const [fileRow] = await dbRead
+        .select()
+        .from(academicWorkFiles)
+        .where(and(eq(academicWorkFiles.id, fileId), eq(academicWorkFiles.workId, workId)))
+        .limit(1);
+
+      if (!fileRow) {
+        return { ok: false, message: "Bagian berkas tidak ditemukan." };
+      }
+
+      resolvedUrl = fileRow.fileUrl;
+      resolvedFileName = fileRow.fileName;
+
+      await Promise.all([
+        db
+          .update(academicWorkFiles)
+          .set({ downloadCount: sql`${academicWorkFiles.downloadCount} + 1` })
+          .where(eq(academicWorkFiles.id, fileId)),
+        db
+          .update(academicWorks)
+          .set({ downloadCount: sql`${academicWorks.downloadCount} + 1` })
+          .where(eq(academicWorks.id, workId)),
+        db.insert(dailyVisits).values({
+          userId: session.user.id,
+          memberCode: session.user.memberCode,
+          visitType: "DIGITAL_ACCESS",
+          zoneName: "Repositori Karya Ilmiah",
+        }),
+      ]);
+    } else {
+      await Promise.all([
+        db
+          .update(academicWorks)
+          .set({ downloadCount: sql`${academicWorks.downloadCount} + 1` })
+          .where(eq(academicWorks.id, workId)),
+        db.insert(dailyVisits).values({
+          userId: session.user.id,
+          memberCode: session.user.memberCode,
+          visitType: "DIGITAL_ACCESS",
+          zoneName: "Repositori Karya Ilmiah",
+        }),
+      ]);
+    }
 
     revalidateTag(CACHE_TAGS.analytics);
     revalidatePath(`/karya/${workId}`);
-    return { ok: true, message: "Membuka dokumen karya ilmiah.", data: { fileUrl: work.fileUrl } };
-  } catch {
-    return { ok: false, message: "Gagal membuka dokumen karya ilmiah." };
+    return {
+      ok: true,
+      message: `Membuka berkas ${resolvedFileName}.`,
+      data: { fileUrl: resolvedUrl, fileName: resolvedFileName },
+    };
+  } catch (err) {
+    console.error("[downloadWorkFileAction] Error:", err);
+    return { ok: false, message: "Gagal membuka berkas karya ilmiah." };
   }
 }
-
