@@ -1,0 +1,62 @@
+import type { Metadata } from "next";
+import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { cookies } from "next/headers";
+import { ToastProvider } from "@/components/ui/ToastProvider";
+import "./globals.css";
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-jakarta",
+  display: "swap",
+  weight: ["500", "600", "700", "800"],
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+  weight: ["400", "500", "600", "700"],
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  display: "swap",
+  weight: ["400", "500", "600", "700"],
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: "Al Farabi Open Library — Portal Perpustakaan Terbuka & Repositori Digital",
+    template: "%s | Al Farabi Open Library",
+  },
+  description:
+    "Katalog terbuka, repositori buku digital, layanan sirkulasi mandiri, dan reservasi ruang baca Al Farabi Open Library.",
+};
+
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const cookieStore = await cookies();
+  const fontScale = cookieStore.get("af_font_scale")?.value ?? "md";
+  const contrast = cookieStore.get("af_contrast")?.value ?? "normal";
+
+  const safeScale = ["sm", "md", "lg", "xl"].includes(fontScale) ? fontScale : "md";
+  const safeContrast = contrast === "high" ? "high" : "normal";
+
+  return (
+    <html
+      lang="id"
+      data-font-scale={safeScale}
+      data-contrast={safeContrast}
+      className={`${plusJakartaSans.variable} ${inter.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="min-h-screen bg-canvas text-ink-body antialiased selection:bg-brand-soft selection:text-brand-deep">
+        <ToastProvider>{children}</ToastProvider>
+      </body>
+    </html>
+  );
+}
+

@@ -1,0 +1,97 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-primary: #4B9DEF;
+  --brand-deep: #1E6CC7;
+  --brand-hover: #1657A5;
+  --brand-soft: #EBF5FF;
+  --bg-canvas: #F4F7FB;
+  --bg-surface: #FFFFFF;
+  --border-subtle: #E2E8F0;
+  --text-heading: #0F172A;
+  --text-body: #475569;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+}
+
+html[data-font-scale="sm"] {
+  font-size: 14.5px;
+}
+
+html[data-font-scale="md"] {
+  font-size: 16px;
+}
+
+html[data-font-scale="lg"] {
+  font-size: 17.5px;
+}
+
+html[data-font-scale="xl"] {
+  font-size: 19px;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-body);
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  color: var(--text-heading);
+}
+
+/* High contrast accessibility mode */
+html[data-contrast="high"] body {
+  background-color: #FFFFFF;
+  color: #020617;
+}
+
+html[data-contrast="high"] .af-card {
+  border-color: #0F172A !important;
+  border-width: 2px !important;
+}
+
+html[data-contrast="high"] a,
+html[data-contrast="high"] button {
+  text-underline-offset: 3px;
+}
+
+html[data-contrast="high"] .text-slate-500,
+html[data-contrast="high"] .text-slate-600 {
+  color: #0F172A !important;
+}
+
+@layer components {
+  .af-card {
+    @apply bg-white border border-slate-200 rounded-2xl shadow-card;
+  }
+
+  .af-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-deep px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .af-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors duration-200 hover:bg-slate-50 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .af-input {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
