@@ -8,6 +8,7 @@ import {
   deleteEResourceAction,
   deleteEventAction,
   deleteNewsAction,
+  deleteOperationalHourAction,
   saveBannerAction,
   saveEResourceAction,
   saveEventAction,
@@ -15,6 +16,7 @@ import {
   saveOperationalHourAction,
 } from "@/actions/admin-cms";
 import { BlobUploadField } from "@/components/ui/BlobUploadField";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { useToast } from "@/components/ui/ToastProvider";
 import type {
   Banner,
@@ -68,6 +70,15 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
   const [rLogoText, setRLogoText] = useState("");
   const [rUrl, setRUrl] = useState("");
   const [rDesc, setRDesc] = useState("");
+
+  // Operational hour create form & delete confirm
+  const [hZoneName, setHZoneName] = useState("");
+  const [hLocation, setHLocation] = useState("");
+  const [hDayType, setHDayType] = useState("Senin - Jumat");
+  const [hOpenTime, setHOpenTime] = useState("08:00");
+  const [hCloseTime, setHCloseTime] = useState("16:00");
+  const [hOverride, setHOverride] = useState<"auto" | "open" | "closed">("auto");
+  const [deleteHourTarget, setDeleteHourTarget] = useState<OperationalHour | null>(null);
 
   async function runAction(fn: () => Promise<{ ok: boolean; message: string }>, onOk?: () => void) {
     setBusy(true);
@@ -443,17 +454,139 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
         </div>
       )}
 
-      {/* OPERATIONAL HOURS */}
+      {/* OPERATIONAL HOURS / LAYANAN */}
       {tab === "hours" && (
-        <div className="space-y-3">
-          {hours.map((zone) => (
-            <OperationalHourRowEditor
-              key={zone.id}
-              zone={zone}
-              busy={busy}
-              onSave={(payload) => void runAction(() => saveOperationalHourAction(payload))}
-            />
-          ))}
+        <div className="space-y-5">
+          {/* Tambah Layanan / Zona Baru */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void runAction(
+                () =>
+                  saveOperationalHourAction({
+                    zoneName: hZoneName,
+                    locationLabel: hLocation,
+                    dayType: hDayType,
+                    openTime: hOpenTime,
+                    closeTime: hCloseTime,
+                    isOpenOverride: hOverride === "auto" ? null : hOverride === "open",
+                    displayOrder: hours.length + 1,
+                  }),
+                () => {
+                  setHZoneName("");
+                  setHLocation("");
+                  setHDayType("Senin - Jumat");
+                  setHOpenTime("08:00");
+                  setHCloseTime("16:00");
+                  setHOverride("auto");
+                }
+              );
+            }}
+            className="af-card p-5 space-y-3"
+          >
+            <h2 className="font-heading text-base font-bold text-slate-900">
+              Tambah Layanan / Zona Jam Operasional Baru
+            </h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <div className="sm:col-span-4">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Nama Zona / Layanan
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={hZoneName}
+                  onChange={(e) => setHZoneName(e.target.value)}
+                  placeholder="Contoh: Ruang Baca Utama"
+                  className="af-input py-2 text-xs"
+                />
+              </div>
+              <div className="sm:col-span-4">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">Lokasi</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={hLocation}
+                  onChange={(e) => setHLocation(e.target.value)}
+                  placeholder="Contoh: Gedung A, Lantai 1"
+                  className="af-input py-2 text-xs"
+                />
+              </div>
+              <div className="sm:col-span-4">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Hari Operasional
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={hDayType}
+                  onChange={(e) => setHDayType(e.target.value)}
+                  placeholder="Senin - Sabtu"
+                  className="af-input py-2 text-xs"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">Jam Buka</label>
+                <input
+                  type="time"
+                  required
+                  value={hOpenTime}
+                  onChange={(e) => setHOpenTime(e.target.value)}
+                  className="af-input py-2 font-mono text-xs"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">Jam Tutup</label>
+                <input
+                  type="time"
+                  required
+                  value={hCloseTime}
+                  onChange={(e) => setHCloseTime(e.target.value)}
+                  className="af-input py-2 font-mono text-xs"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">Status</label>
+                <select
+                  value={hOverride}
+                  onChange={(e) => setHOverride(e.target.value as "auto" | "open" | "closed")}
+                  className="af-input py-2 text-xs"
+                >
+                  <option value="auto">Otomatis WIB</option>
+                  <option value="open">Paksa BUKA</option>
+                  <option value="closed">Paksa TUTUP</option>
+                </select>
+              </div>
+              <div className="flex items-end sm:col-span-3">
+                <button type="submit" disabled={busy} className="af-btn-primary w-full py-2 text-xs">
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Tambah Layanan
+                </button>
+              </div>
+            </div>
+          </form>
+
+          {/* Daftar Layanan (Edit Penuh + Hapus) */}
+          <div className="space-y-3">
+            {hours.length === 0 ? (
+              <div className="af-card p-6 text-center text-xs text-slate-500">
+                Belum ada zona layanan terdaftar. Tambahkan layanan baru melalui formulir di atas.
+              </div>
+            ) : (
+              hours.map((zone) => (
+                <OperationalHourRowEditor
+                  key={zone.id}
+                  zone={zone}
+                  busy={busy}
+                  onSave={(payload) => void runAction(() => saveOperationalHourAction(payload))}
+                  onRequestDelete={() => setDeleteHourTarget(zone)}
+                />
+              ))
+            )}
+          </div>
         </div>
       )}
 
@@ -561,6 +694,23 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(deleteHourTarget)}
+        title="Hapus Zona Layanan"
+        description={`Hapus zona "${deleteHourTarget?.zoneName ?? ""}" dari daftar Jam Layanan Operasional portal?`}
+        confirmLabel="Hapus Layanan"
+        variant="danger"
+        loading={busy}
+        onCancel={() => setDeleteHourTarget(null)}
+        onConfirm={() => {
+          if (!deleteHourTarget) return;
+          const targetId = deleteHourTarget.id;
+          void runAction(
+            () => deleteOperationalHourAction(targetId),
+            () => setDeleteHourTarget(null)
+          );
+        }}
+      />
     </div>
   );
 }
@@ -569,11 +719,16 @@ function OperationalHourRowEditor({
   zone,
   busy,
   onSave,
+  onRequestDelete,
 }: {
   zone: OperationalHour;
   busy: boolean;
   onSave: (payload: Record<string, unknown>) => void;
+  onRequestDelete: () => void;
 }) {
+  const [zoneName, setZoneName] = useState(zone.zoneName);
+  const [locationLabel, setLocationLabel] = useState(zone.locationLabel);
+  const [dayType, setDayType] = useState(zone.dayType);
   const [openTime, setOpenTime] = useState(zone.openTime);
   const [closeTime, setCloseTime] = useState(zone.closeTime);
   const [overrideVal, setOverrideVal] = useState<string>(
@@ -586,55 +741,109 @@ function OperationalHourRowEditor({
         e.preventDefault();
         onSave({
           id: zone.id,
-          zoneName: zone.zoneName,
-          locationLabel: zone.locationLabel,
-          dayType: zone.dayType,
+          zoneName,
+          locationLabel,
+          dayType,
           openTime,
           closeTime,
           isOpenOverride: overrideVal === "auto" ? null : overrideVal === "open",
           displayOrder: zone.displayOrder,
         });
       }}
-      className="af-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-12 sm:items-center"
+      className="af-card space-y-3 p-4"
     >
-      <div className="sm:col-span-4">
-        <p className="font-heading text-sm font-bold text-slate-900">{zone.zoneName}</p>
-        <p className="text-xs text-slate-500">
-          {zone.locationLabel} &middot; {zone.dayType}
-        </p>
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+        <div className="sm:col-span-4">
+          <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+            Nama Zona / Layanan
+          </label>
+          <input
+            type="text"
+            required
+            minLength={2}
+            value={zoneName}
+            onChange={(e) => setZoneName(e.target.value)}
+            className="af-input py-1.5 text-xs font-semibold"
+          />
+        </div>
+        <div className="sm:col-span-4">
+          <label className="mb-1 block text-[11px] font-semibold text-slate-500">Lokasi</label>
+          <input
+            type="text"
+            required
+            minLength={2}
+            value={locationLabel}
+            onChange={(e) => setLocationLabel(e.target.value)}
+            className="af-input py-1.5 text-xs"
+          />
+        </div>
+        <div className="sm:col-span-4">
+          <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+            Hari Operasional
+          </label>
+          <input
+            type="text"
+            required
+            minLength={2}
+            value={dayType}
+            onChange={(e) => setDayType(e.target.value)}
+            className="af-input py-1.5 text-xs"
+          />
+        </div>
       </div>
-      <div className="sm:col-span-2">
-        <input
-          type="time"
-          value={openTime}
-          onChange={(e) => setOpenTime(e.target.value)}
-          className="af-input py-1.5 font-mono text-xs"
-        />
-      </div>
-      <div className="sm:col-span-2">
-        <input
-          type="time"
-          value={closeTime}
-          onChange={(e) => setCloseTime(e.target.value)}
-          className="af-input py-1.5 font-mono text-xs"
-        />
-      </div>
-      <div className="sm:col-span-2">
-        <select
-          value={overrideVal}
-          onChange={(e) => setOverrideVal(e.target.value)}
-          className="af-input py-1.5 text-xs"
-        >
-          <option value="auto">Otomatis WIB</option>
-          <option value="open">Paksa BUKA</option>
-          <option value="closed">Paksa TUTUP</option>
-        </select>
-      </div>
-      <div className="sm:col-span-2 flex justify-end">
-        <button type="submit" disabled={busy} className="af-btn-primary py-1.5 px-3 text-xs w-full">
-          <Save className="h-3.5 w-3.5" aria-hidden="true" />
-          Simpan
-        </button>
+
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-12 sm:items-end">
+        <div className="sm:col-span-3">
+          <label className="mb-1 block text-[11px] font-semibold text-slate-500">Jam Buka</label>
+          <input
+            type="time"
+            required
+            value={openTime}
+            onChange={(e) => setOpenTime(e.target.value)}
+            className="af-input py-1.5 font-mono text-xs"
+          />
+        </div>
+        <div className="sm:col-span-3">
+          <label className="mb-1 block text-[11px] font-semibold text-slate-500">Jam Tutup</label>
+          <input
+            type="time"
+            required
+            value={closeTime}
+            onChange={(e) => setCloseTime(e.target.value)}
+            className="af-input py-1.5 font-mono text-xs"
+          />
+        </div>
+        <div className="col-span-2 sm:col-span-3">
+          <label className="mb-1 block text-[11px] font-semibold text-slate-500">Status</label>
+          <select
+            value={overrideVal}
+            onChange={(e) => setOverrideVal(e.target.value)}
+            className="af-input py-1.5 text-xs"
+          >
+            <option value="auto">Otomatis WIB</option>
+            <option value="open">Paksa BUKA</option>
+            <option value="closed">Paksa TUTUP</option>
+          </select>
+        </div>
+        <div className="col-span-2 flex items-center justify-end gap-2 sm:col-span-3">
+          <button
+            type="submit"
+            disabled={busy}
+            className="af-btn-primary flex-1 py-1.5 px-3 text-xs"
+          >
+            <Save className="h-3.5 w-3.5" aria-hidden="true" />
+            Simpan
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onRequestDelete}
+            aria-label={`Hapus ${zone.zoneName}`}
+            className="inline-flex items-center justify-center rounded-xl border border-rose-200 p-2 text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </form>
   );

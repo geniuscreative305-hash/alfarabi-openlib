@@ -308,6 +308,30 @@ export async function saveOperationalHourAction(
   }
 }
 
+export async function deleteOperationalHourAction(id: number): Promise<ActionResult> {
+  try {
+    const session = await requireRole(["ADMIN", "STAFF"]);
+    await db.delete(operationalHours).where(eq(operationalHours.id, id));
+    await logAudit({
+      actorId: session.user.id,
+      action: "CMS_HOURS_DELETE",
+      targetType: "operational_hour",
+      targetId: String(id),
+      ipAddress: await getClientIp(),
+    });
+    revalidateTag(CACHE_TAGS.hours);
+    revalidatePath("/");
+    revalidatePath("/panduan");
+    revalidatePath("/admin/cms");
+    return { ok: true, message: "Zona layanan berhasil dihapus." };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Gagal menghapus zona layanan.",
+    };
+  }
+}
+
 export async function saveEResourceAction(input: Record<string, unknown>): Promise<ActionResult> {
   try {
     const session = await requireRole(["ADMIN", "STAFF"]);

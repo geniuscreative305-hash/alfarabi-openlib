@@ -38,7 +38,7 @@ async function seed() {
       memberCode: "AF-2026-0001",
       username: "admin",
       email: "admin@alfarabi.lib",
-      fullName: "Dr. Hendra Wijaya",
+      fullName: "Super Admin",
       passwordHash: adminHash,
       role: "ADMIN" as const,
       status: "ACTIVE" as const,
