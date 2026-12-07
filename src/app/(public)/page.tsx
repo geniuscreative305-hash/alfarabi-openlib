@@ -21,7 +21,6 @@ import { Suspense } from "react";
 import { BookCover } from "@/components/catalog/BookCover";
 import { BannerCarousel } from "@/components/home/BannerCarousel";
 import { HeroSearchCard } from "@/components/home/HeroSearchCard";
-import { HorizontalCarousel } from "@/components/home/HorizontalCarousel";
 import { getSession } from "@/lib/auth";
 import { isOptimizableBlobUrl } from "@/lib/blob";
 import {
@@ -90,30 +89,33 @@ async function PersonalizedRecommendationsSection({ userId }: { userId: string }
 
   return (
     <section aria-labelledby="personalized-heading" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
+      <div className="flex items-end justify-between gap-2">
+        <div className="min-w-0">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-deep">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            {personalized.isPersonalized
-              ? "Berdasarkan riwayat baca & pinjaman Anda"
-              : "Koleksi paling banyak dibaca"}
+            <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              {personalized.isPersonalized
+                ? "Berdasarkan riwayat baca & pinjaman Anda"
+                : "Koleksi paling banyak dibaca"}
+            </span>
           </div>
           <h2
             id="personalized-heading"
-            className="mt-0.5 font-heading text-xl font-extrabold text-slate-900"
+            className="mt-0.5 font-heading text-lg font-extrabold text-slate-900 sm:text-xl"
           >
             Rekomendasi Buku untuk Anda
           </h2>
         </div>
         <Link
           href="/catalog?sort=popular"
-          className="inline-flex items-center gap-1 text-xs font-bold text-brand-deep hover:underline"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-brand-deep hover:underline"
         >
-          Jelajahi Katalog <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          Jelajahi <span className="hidden sm:inline">Katalog</span>
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4">
         {personalized.items.map((book) => (
           <Link
             key={book.id}
@@ -171,7 +173,7 @@ export default async function HomePage() {
   const jakartaNow = getJakartaParts();
 
   return (
-    <div className="space-y-10 pb-8">
+    <div className="space-y-6 pb-8 sm:space-y-8 lg:space-y-10">
       {/* 2. Hero Search Card */}
       <HeroSearchCard stats={stats} categories={categories} />
 
@@ -193,48 +195,59 @@ export default async function HomePage() {
         </Suspense>
       )}
 
-      {/* 5. Quick Access Menu (6-column responsive icon grid) */}
-      <section aria-labelledby="quick-access-heading">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 id="quick-access-heading" className="font-heading text-lg font-extrabold text-slate-900">
+      {/* 5. Quick Access Menu (3-col mobile unified card, 6-col desktop) */}
+      <section
+        aria-labelledby="quick-access-heading"
+        className="af-card p-4 sm:p-5 md:border-0 md:bg-transparent md:p-0 md:shadow-none"
+      >
+        <div className="mb-3.5 flex items-center justify-between gap-2 sm:mb-4">
+          <h2
+            id="quick-access-heading"
+            className="font-heading text-base font-extrabold text-slate-900 sm:text-lg"
+          >
             Akses Cepat Layanan
           </h2>
           <Link
             href="/layanan"
-            className="inline-flex items-center gap-1 text-xs font-bold text-brand-deep hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-brand-deep hover:underline"
           >
             Semua Layanan <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-3 md:grid-cols-6 md:gap-4">
           {QUICK_ACCESS_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
               <Link
                 key={item.title}
                 href={item.href}
-                className="group af-card flex flex-col items-start p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand hover:bg-brand-soft/40"
+                className="group flex flex-col items-center rounded-xl border border-slate-100 bg-canvas/70 p-2.5 text-center touch-manipulation transition-all duration-200 hover:-translate-y-0.5 hover:border-brand hover:bg-brand-soft/40 sm:items-start sm:rounded-2xl sm:border-slate-200 sm:bg-white sm:p-4 sm:text-left sm:shadow-card"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand-deep transition-colors group-hover:bg-brand-deep group-hover:text-white">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <span className="mt-3 font-heading text-xs font-bold text-slate-900 sm:text-sm">
+                <span className="mt-2 line-clamp-2 font-heading text-xs font-semibold leading-tight text-slate-900 sm:mt-3 sm:font-bold sm:text-sm">
                   {item.title}
                 </span>
-                <span className="mt-1 text-xs leading-snug text-slate-500">{item.desc}</span>
+                <span className="mt-1 hidden text-xs leading-snug text-slate-500 sm:block">
+                  {item.desc}
+                </span>
               </Link>
             );
           })}
         </div>
       </section>
 
-      {/* 6a. Latest Catalog Carousel */}
-      <section aria-labelledby="latest-catalog-heading">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <div>
+      {/* 6a. Latest Catalog (2-col mobile grid inside unified white card -> 3-col tablet -> 5-col desktop) */}
+      <section
+        aria-labelledby="latest-catalog-heading"
+        className="af-card p-4 sm:p-5 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+      >
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <div className="min-w-0">
             <h2
               id="latest-catalog-heading"
-              className="font-heading text-xl font-extrabold text-slate-900"
+              className="font-heading text-lg font-extrabold text-slate-900 sm:text-xl"
             >
               Koleksi Terbaru
             </h2>
@@ -244,20 +257,26 @@ export default async function HomePage() {
           </div>
           <Link
             href="/catalog"
-            className="inline-flex items-center gap-1 text-xs font-bold text-brand-deep hover:underline"
+            className="hidden shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-brand-deep hover:underline sm:inline-flex"
           >
             Lihat Semua <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
 
-        <HorizontalCarousel ariaLabel="Koleksi katalog terbaru">
-          {latestBooks.map((book) => {
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
+          {latestBooks.map((book, idx) => {
             const isAvailable = book.format === "EBOOK" || book.availableCopies > 0;
+            const d = new Date(book.createdAt);
+            const shortDate = `${String(d.getDate()).padStart(2, "0")}/${String(
+              d.getMonth() + 1
+            ).padStart(2, "0")}`;
             return (
               <Link
                 key={book.id}
                 href={`/catalog/${book.id}`}
-                className="group af-card flex w-56 shrink-0 snap-start flex-col p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-md"
+                className={`group flex flex-col rounded-2xl border border-slate-200 bg-white p-2.5 shadow-card touch-manipulation transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-md sm:p-3.5 ${
+                  idx >= 6 ? "hidden lg:flex" : ""
+                }`}
               >
                 <div className="relative">
                   <BookCover
@@ -267,50 +286,63 @@ export default async function HomePage() {
                     coverUrl={book.coverUrl}
                     format={book.format}
                   />
-                  <span className="absolute left-2.5 top-2.5 rounded-lg bg-slate-900/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-white">
-                    {formatDateId(book.createdAt)}
+                  <span className="pointer-events-none absolute right-2 top-2 z-20 rounded-md bg-slate-900/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-white backdrop-blur-[1px]">
+                    <span className="sm:hidden">{shortDate}</span>
+                    <span className="hidden sm:inline">{formatDateId(book.createdAt)}</span>
                   </span>
                 </div>
 
-                <div className="mt-3 flex items-center justify-between gap-1.5">
-                  <span className="rounded-md bg-brand-soft px-2 py-0.5 text-[11px] font-bold text-brand-deep">
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1">
+                  <span className="rounded-md bg-brand-soft px-1.5 py-0.5 text-[10px] font-bold text-brand-deep sm:px-2 sm:text-[11px]">
                     {formatBookFormatLabel(book.format)}
                   </span>
                   <span
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold sm:px-2 sm:text-[11px] ${
                       isAvailable
                         ? "bg-emerald-50 text-emerald-700"
                         : "bg-amber-50 text-amber-700"
                     }`}
                   >
                     {book.format === "EBOOK"
-                      ? "Akses Digital"
+                      ? "Digital"
                       : book.availableCopies > 0
                         ? `Tersedia (${book.availableCopies})`
-                        : "Sedang Dipinjam"}
+                        : "Dipinjam"}
                   </span>
                 </div>
 
-                <h3 className="mt-2 line-clamp-2 font-heading text-sm font-bold text-slate-900 group-hover:text-brand-deep">
+                <h3 className="mt-2 line-clamp-2 font-heading text-xs font-bold leading-snug text-slate-900 group-hover:text-brand-deep sm:text-sm">
                   {book.title}
                 </h3>
-                <p className="mt-1 line-clamp-1 text-xs text-slate-500">{book.author}</p>
-                <p className="mt-auto pt-2 font-mono text-[11px] text-slate-400">
+                <p className="mt-1 line-clamp-1 text-[11px] text-slate-500 sm:text-xs">
+                  {book.author}
+                </p>
+                <p className="mt-auto pt-2 font-mono text-[10px] text-slate-400 sm:text-[11px]">
                   {book.callNumber}
                 </p>
               </Link>
             );
           })}
-        </HorizontalCarousel>
+        </div>
+
+        <div className="mt-4 sm:hidden">
+          <Link href="/catalog" className="af-btn-secondary w-full justify-center text-xs">
+            Lihat Semua Koleksi
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
       </section>
 
-      {/* 6b. Latest Events Carousel */}
-      <section aria-labelledby="latest-events-heading">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <div>
+      {/* 6b. Latest Events (2-col mobile grid inside unified white card -> 4-col desktop) */}
+      <section
+        aria-labelledby="latest-events-heading"
+        className="af-card p-4 sm:p-5 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+      >
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <div className="min-w-0">
             <h2
               id="latest-events-heading"
-              className="font-heading text-xl font-extrabold text-slate-900"
+              className="font-heading text-lg font-extrabold text-slate-900 sm:text-xl"
             >
               Agenda &amp; Kegiatan Terbaru
             </h2>
@@ -320,37 +352,39 @@ export default async function HomePage() {
           </div>
           <Link
             href="/berita#agenda"
-            className="inline-flex items-center gap-1 text-xs font-bold text-brand-deep hover:underline"
+            className="hidden shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-brand-deep hover:underline sm:inline-flex"
           >
             Lihat Semua <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
 
-        <HorizontalCarousel ariaLabel="Agenda kegiatan perpustakaan">
-          {latestEvents.map((ev) => (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
+          {latestEvents.map((ev, idx) => (
             <article
               key={ev.id}
-              className="af-card flex w-72 shrink-0 snap-start flex-col overflow-hidden"
+              className={`flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card ${
+                idx >= 4 ? "hidden lg:flex" : ""
+              }`}
             >
-              <div className="relative h-36 bg-brand-deep p-4 text-white flex flex-col justify-between">
+              <div className="relative flex aspect-[4/3] flex-col justify-between bg-brand-deep p-3 text-white sm:p-4">
                 {ev.posterUrl ? (
                   <Image
                     src={ev.posterUrl}
                     alt={ev.title}
                     fill
-                    sizes="288px"
+                    sizes="(max-width: 640px) 46vw, (max-width: 1024px) 45vw, 288px"
                     quality={75}
                     unoptimized={!isOptimizableBlobUrl(ev.posterUrl)}
                     className="object-cover"
                   />
                 ) : null}
-                <div className="relative z-10 flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-slate-900/75 px-2.5 py-1 font-mono text-[11px] font-semibold text-white">
-                    <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-slate-900/75 px-2 py-0.5 font-mono text-[10px] font-semibold text-white">
+                    <CalendarDays className="h-3 w-3" aria-hidden="true" />
                     {formatDateId(ev.eventDate)}
                   </span>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                       ev.status === "OPEN"
                         ? "bg-emerald-500 text-white"
                         : "bg-rose-500 text-white"
@@ -360,43 +394,52 @@ export default async function HomePage() {
                   </span>
                 </div>
                 {!ev.posterUrl && (
-                  <p className="relative z-10 line-clamp-2 font-heading text-sm font-bold text-white">
+                  <p className="relative z-10 line-clamp-2 font-heading text-xs font-bold text-white sm:text-sm">
                     {ev.title}
                   </p>
                 )}
               </div>
 
-              <div className="flex flex-1 flex-col p-4">
-                <h3 className="line-clamp-2 font-heading text-sm font-bold text-slate-900">
+              <div className="flex flex-1 flex-col p-3 sm:p-4">
+                <h3 className="line-clamp-2 font-heading text-xs font-bold leading-snug text-slate-900 sm:text-sm">
                   {ev.title}
                 </h3>
-                <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
+                <p className="mt-1.5 hidden line-clamp-2 text-xs leading-relaxed text-slate-600 sm:block">
                   {ev.description}
                 </p>
-                <p className="mt-3 text-[11px] font-medium text-slate-500">{ev.location}</p>
-                <div className="mt-auto pt-3">
+                <p className="mt-2 line-clamp-1 text-[11px] font-medium text-slate-500">
+                  {ev.location}
+                </p>
+                <div className="mt-auto pt-2.5">
                   {ev.status === "OPEN" && ev.registrationUrl ? (
                     <a
                       href={ev.registrationUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-deep hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-brand-deep hover:underline"
                     >
-                      Daftar Kegiatan <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      Daftar <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
                   ) : (
                     <Link
                       href="/berita#agenda"
                       className="text-xs font-semibold text-slate-500 hover:text-brand-deep"
                     >
-                      Detail agenda &rarr;
+                      Detail &rarr;
                     </Link>
                   )}
                 </div>
               </div>
             </article>
           ))}
-        </HorizontalCarousel>
+        </div>
+
+        <div className="mt-4 sm:hidden">
+          <Link href="/berita#agenda" className="af-btn-secondary w-full justify-center text-xs">
+            Lihat Semua Event
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
       </section>
 
       {/* 7. Today's Operational Hours */}
@@ -415,7 +458,7 @@ export default async function HomePage() {
           </div>
           <Link
             href="/panduan#jam-layanan"
-            className="text-xs font-bold text-brand-deep hover:underline"
+            className="shrink-0 whitespace-nowrap text-xs font-bold text-brand-deep hover:underline"
           >
             Jadwal Lengkap &rarr;
           </Link>
@@ -470,7 +513,7 @@ export default async function HomePage() {
             </div>
             <Link
               href="/berita"
-              className="inline-flex items-center gap-1 text-xs font-bold text-brand-deep hover:underline"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-brand-deep hover:underline"
             >
               Semua <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>

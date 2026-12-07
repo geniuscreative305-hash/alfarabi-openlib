@@ -3,9 +3,13 @@
 import { Accessibility, Contrast, HelpCircle, Minus, Plus, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-
-const SCALES = ["sm", "md", "lg", "xl"] as const;
-type FontScale = (typeof SCALES)[number];
+import {
+  A11Y_SCALES,
+  applyDomContrast,
+  applyDomFontScale,
+  readDomA11yState,
+  type FontScale,
+} from "@/lib/a11y-client";
 
 const FAQ_ITEMS = [
   {
@@ -18,17 +22,13 @@ const FAQ_ITEMS = [
   },
   {
     q: "Bagaimana cara memakai Kartu Anggota QR?",
-    a: "Masuk ke menu Dasbor Anggota untuk menampilkan kartu digital berisi kode QR nomor anggota (AF-YYYY-XXXX). Tunjukkan kode tersebut saat check-in ruang baca atau di meja sirkulasi.",
+    a: "Masuk ke menu Dasbor Anggota untuk menampilkan kartu digital berisi kode QR nomor anggota (AF-YYYY-XXXX atau NIM). Tunjukkan kode tersebut saat check-in ruang baca atau di meja sirkulasi.",
   },
   {
     q: "Apakah saya bisa memesan ruang diskusi kelompok?",
     a: "Ya. Anggota terdaftar dapat mengajukan reservasi ruangan melalui Dasbor Anggota dengan memilih tanggal dan slot jam yang tidak bentrok.",
   },
 ];
-
-function writeCookie(name: string, value: string) {
-  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=31536000; SameSite=Lax`;
-}
 
 export function FloatingHelpers() {
   const [a11yOpen, setA11yOpen] = useState(false);
@@ -37,44 +37,47 @@ export function FloatingHelpers() {
   const [highContrast, setHighContrast] = useState(false);
 
   useEffect(() => {
-    const html = document.documentElement;
-    const currentScale = html.getAttribute("data-font-scale") as FontScale | null;
-    if (currentScale && SCALES.includes(currentScale)) {
-      setFontScale(currentScale);
-    }
-    setHighContrast(html.getAttribute("data-contrast") === "high");
+    const state = readDomA11yState();
+    setFontScale(state.fontScale);
+    setHighContrast(state.highContrast);
   }, []);
 
-  function applyScale(next: FontScale) {
-    setFontScale(next);
-    document.documentElement.setAttribute("data-font-scale", next);
-    writeCookie("af_font_scale", next);
-  }
-
   function stepScale(delta: -1 | 1) {
-    const idx = SCALES.indexOf(fontScale);
-    const nextIdx = Math.min(SCALES.length - 1, Math.max(0, idx + delta));
-    applyScale(SCALES[nextIdx]);
+    const idx = A11Y_SCALES.indexOf(fontScale);
+    const next = A11Y_SCALES[Math.min(A11Y_SCALES.length - 1, Math.max(0, idx + delta))];
+    setFontScale(next);
+    applyDomFontScale(next);
   }
 
   function toggleContrast() {
     const next = !highContrast;
     setHighContrast(next);
-    const val = next ? "high" : "normal";
-    document.documentElement.setAttribute("data-contrast", val);
-    writeCookie("af_contrast", val);
+    applyDomContrast(next);
   }
 
   function resetA11y() {
-    applyScale("md");
+    setFontScale("md");
     setHighContrast(false);
-    document.documentElement.setAttribute("data-contrast", "normal");
-    writeCookie("af_contrast", "normal");
+    applyDomFontScale("md");
+    applyDomContrast(false);
   }
 
   return (
     <>
-      <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2.5">
+      {/* Mobile & Tablet (< lg): Single compact Help FAB tucked neatly in safe-area */}
+      <div className="fixed bottom-[calc(0.85rem+env(safe-area-inset-bottom))] right-3 z-40 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setFaqOpen(true)}
+          aria-label="Buka bantuan dan FAQ cepat"
+          className="flex h-11 w-11 min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-full bg-brand-deep/90 text-white shadow-lg ring-1 ring-white/25 backdrop-blur-sm transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          <HelpCircle className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Desktop (>= lg): Dual Accessibility + Help/FAQ pills */}
+      <div className="fixed bottom-5 right-5 z-40 hidden flex-col items-end gap-2.5 lg:flex">
         {a11yOpen && (
           <div
             role="region"
@@ -165,23 +168,24 @@ export function FloatingHelpers() {
             className="flex h-11 items-center gap-2 rounded-full bg-brand-deep px-4 text-xs font-bold text-white shadow-floating transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             <HelpCircle className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Bantuan & FAQ</span>
+            <span>Bantuan &amp; FAQ</span>
           </button>
         </div>
       </div>
 
+      {/* Quick FAQ Modal (dvh-safe for iOS/Android) */}
       {faqOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="faq-quick-title"
-          className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/55 p-4"
+          className="fixed inset-0 z-[75] flex items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4"
         >
-          <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between bg-brand-deep px-5 py-4 text-white">
+          <div className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl">
+            <div className="flex items-center justify-between bg-brand-deep px-5 py-3.5 text-white">
               <div>
                 <h3 id="faq-quick-title" className="font-heading text-base font-bold text-white">
-                  Bantuan Cepat & FAQ
+                  Bantuan Cepat &amp; FAQ
                 </h3>
                 <p className="text-xs text-blue-100">Informasi layanan Al Farabi Open Library</p>
               </div>
@@ -189,12 +193,12 @@ export function FloatingHelpers() {
                 type="button"
                 onClick={() => setFaqOpen(false)}
                 aria-label="Tutup jendela bantuan"
-                className="rounded-lg p-1 text-white/80 hover:bg-white/15 hover:text-white"
+                className="inline-flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-xl text-white/80 hover:bg-white/15 hover:text-white"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
-            <div className="max-h-[70vh] space-y-3 overflow-y-auto p-5">
+            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
               {FAQ_ITEMS.map((item) => (
                 <div
                   key={item.q}
@@ -204,18 +208,18 @@ export function FloatingHelpers() {
                   <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{item.a}</p>
                 </div>
               ))}
-              <div className="flex items-center justify-between pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                 <Link
                   href="/panduan"
                   onClick={() => setFaqOpen(false)}
-                  className="text-xs font-semibold text-brand-deep hover:underline"
+                  className="inline-flex min-h-[44px] items-center text-xs font-semibold text-brand-deep hover:underline"
                 >
                   Baca panduan lengkap &rarr;
                 </Link>
                 <button
                   type="button"
                   onClick={() => setFaqOpen(false)}
-                  className="af-btn-primary px-4 py-2 text-xs"
+                  className="af-btn-primary px-5 py-2 text-xs"
                 >
                   Tutup
                 </button>
@@ -227,4 +231,3 @@ export function FloatingHelpers() {
     </>
   );
 }
-

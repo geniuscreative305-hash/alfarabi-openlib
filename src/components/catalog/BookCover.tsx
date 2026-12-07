@@ -82,7 +82,7 @@ export function BookCover({
 
   return (
     <div
-      className={`relative flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200/80 p-4 text-white select-none ${className}`}
+      className={`relative flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200/80 px-3.5 pb-3.5 pt-8 text-white select-none sm:px-4 sm:pb-4 sm:pt-9 ${className}`}
       style={{ backgroundColor: palette.bg }}
       aria-label={`Sampul editorial ${title}`}
     >

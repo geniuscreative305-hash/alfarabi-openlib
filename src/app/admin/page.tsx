@@ -168,15 +168,15 @@ export default async function AdminOverviewPage() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="bg-slate-50 text-slate-600">
+            <thead className="whitespace-nowrap bg-slate-50 text-slate-600">
               <tr>
-                <th className="px-5 py-3 font-semibold">Waktu (WIB)</th>
-                <th className="px-5 py-3 font-semibold">Jenis</th>
-                <th className="px-5 py-3 font-semibold">Kode Anggota</th>
-                <th className="px-5 py-3 font-semibold">Zona</th>
+                <th className="px-4 py-3 font-semibold sm:px-5">Waktu (WIB)</th>
+                <th className="px-4 py-3 font-semibold sm:px-5">Jenis</th>
+                <th className="px-4 py-3 font-semibold sm:px-5">Kode Anggota</th>
+                <th className="px-4 py-3 font-semibold sm:px-5">Zona</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 whitespace-nowrap">
               {recentVisits.map((v) => (
                 <tr key={v.id} className="hover:bg-slate-50/70">
                   <td className="px-5 py-3 font-mono text-xs text-slate-600">

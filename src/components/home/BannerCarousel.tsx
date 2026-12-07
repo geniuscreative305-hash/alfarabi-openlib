@@ -68,29 +68,29 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
         />
       )}
 
-      <div className="relative z-10 flex min-h-[220px] flex-col justify-center p-6 sm:min-h-[260px] sm:p-8 lg:p-10">
+      <div className="relative z-10 flex min-h-[195px] flex-col justify-center p-4 sm:min-h-[240px] sm:p-7 lg:min-h-[300px] lg:p-10">
         <div className="max-w-xl lg:max-w-2xl">
-          <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-blue-50 backdrop-blur-[2px]">
+          <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-blue-50 backdrop-blur-[2px] sm:px-3 sm:py-1 sm:text-[11px]">
             Pengumuman {String((index % count) + 1).padStart(2, "0")} /{" "}
             {String(count).padStart(2, "0")}
           </span>
-          <h2 className="mt-3 font-heading text-xl font-extrabold leading-snug text-white drop-shadow-sm sm:text-2xl lg:text-[28px]">
+          <h2 className="mt-2 font-heading text-lg font-extrabold leading-snug text-white drop-shadow-sm sm:mt-3 sm:text-2xl lg:text-[28px]">
             {current.title}
           </h2>
           {current.subtitle && (
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-blue-50/95 drop-shadow-sm">
+            <p className="mt-1.5 line-clamp-2 max-w-xl text-xs leading-relaxed text-blue-50/95 drop-shadow-sm sm:mt-2 sm:line-clamp-3 sm:text-sm">
               {current.subtitle}
             </p>
           )}
 
           {current.linkUrl && (
-            <div className="mt-5">
+            <div className="mt-3.5 sm:mt-5">
               {isExternal ? (
                 <a
                   href={current.linkUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-brand-deep shadow-sm transition-colors hover:bg-brand-soft"
+                  className="inline-flex min-h-[40px] touch-manipulation items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-brand-deep shadow-sm transition-colors hover:bg-brand-soft sm:px-4 sm:py-2.5"
                 >
                   Lihat Detail
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -98,7 +98,7 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
               ) : (
                 <Link
                   href={current.linkUrl}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-brand-deep shadow-sm transition-colors hover:bg-brand-soft"
+                  className="inline-flex min-h-[40px] touch-manipulation items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-brand-deep shadow-sm transition-colors hover:bg-brand-soft sm:px-4 sm:py-2.5"
                 >
                   Lihat Detail
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -111,7 +111,7 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
 
       {/* Controls & pagination dots */}
       {count > 1 && (
-        <div className="relative z-10 flex items-center justify-between border-t border-white/15 bg-slate-950/25 px-6 py-3 backdrop-blur-[2px]">
+        <div className="relative z-10 flex items-center justify-between border-t border-white/15 bg-slate-950/25 px-4 py-2 backdrop-blur-[2px] sm:px-6 sm:py-2.5">
           <div className="flex items-center gap-2" role="tablist" aria-label="Pilih slide pengumuman">
             {banners.map((item, i) => (
               <button
@@ -121,8 +121,8 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
                 aria-selected={i === index}
                 aria-label={`Tampilkan pengumuman ${i + 1}`}
                 onClick={() => setIndex(i)}
-                className={`h-2 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-                  i === index ? "w-7 bg-white" : "w-2 bg-white/40 hover:bg-white/70"
+                className={`h-2 touch-manipulation rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                  i === index ? "w-6 bg-white sm:w-7" : "w-2 bg-white/40 hover:bg-white/70"
                 }`}
               />
             ))}
@@ -133,7 +133,7 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
               type="button"
               onClick={() => setPaused((v) => !v)}
               aria-label={paused ? "Lanjutkan putar otomatis" : "Jeda putar otomatis"}
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 text-white hover:bg-white/25"
+              className="flex h-9 w-9 touch-manipulation items-center justify-center rounded-lg bg-white/15 text-white hover:bg-white/25"
             >
               {paused ? (
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
@@ -145,7 +145,7 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
               type="button"
               onClick={() => setIndex((prev) => (prev - 1 + count) % count)}
               aria-label="Pengumuman sebelumnya"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 text-white hover:bg-white/25"
+              className="flex h-9 w-9 touch-manipulation items-center justify-center rounded-lg bg-white/15 text-white hover:bg-white/25"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -153,7 +153,7 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
               type="button"
               onClick={() => setIndex((prev) => (prev + 1) % count)}
               aria-label="Pengumuman berikutnya"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 text-white hover:bg-white/25"
+              className="flex h-9 w-9 touch-manipulation items-center justify-center rounded-lg bg-white/15 text-white hover:bg-white/25"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>

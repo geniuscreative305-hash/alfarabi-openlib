@@ -80,8 +80,8 @@ export function MemberQrCard({
           </span>
         </div>
 
-        <div className="flex flex-col items-center gap-5 p-5 sm:flex-row sm:items-center">
-          <div className="flex h-36 w-36 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2">
+        <div className="flex flex-col items-center gap-4 p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5">
+          <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 sm:h-36 sm:w-36">
             {qrDataUrl ? (
               <img
                 src={qrDataUrl}
@@ -126,12 +126,12 @@ export function MemberQrCard({
             <p className="mt-3 text-xs leading-relaxed text-slate-500">
               Tunjukkan kode QR ini di meja check-in ruang baca atau saat transaksi peminjaman buku.
             </p>
-            <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-start">
               <button
                 type="button"
                 disabled={!qrDataUrl}
                 onClick={handleDownloadQr}
-                className="af-btn-secondary py-1.5 px-3 text-xs"
+                className="af-btn-secondary px-3 py-2 text-xs"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Unduh QR
@@ -139,10 +139,10 @@ export function MemberQrCard({
               <button
                 type="button"
                 onClick={() => setPassModalOpen(true)}
-                className="af-btn-secondary py-1.5 px-3 text-xs"
+                className="af-btn-secondary px-3 py-2 text-xs"
               >
                 <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                Ubah Kata Sandi
+                Ubah Sandi
               </button>
             </div>
           </div>

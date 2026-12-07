@@ -335,10 +335,10 @@ export function StudentWorksPanel({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4"
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-4"
         >
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between bg-brand-deep px-5 py-4 text-white">
+          <div className="flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl">
+            <div className="flex items-center justify-between bg-brand-deep px-5 py-3.5 text-white">
               <h3 className="font-heading text-base font-bold text-white">
                 {editingId ? "Perbaiki Pengajuan Karya Ilmiah" : "Unggah Karya Ilmiah Mahasiswa"}
               </h3>
@@ -346,13 +346,17 @@ export function StudentWorksPanel({
                 type="button"
                 disabled={saving}
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1 text-white/80 hover:bg-white/15"
+                aria-label="Tutup form unggah karya"
+                className="inline-flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-xl text-white/80 hover:bg-white/15"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto p-5">
+            <form
+              onSubmit={handleSubmit}
+              className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+            >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">

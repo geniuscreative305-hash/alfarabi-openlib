@@ -19,7 +19,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { logoutAction } from "@/actions/auth";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { SessionUser } from "@/lib/auth";
@@ -52,6 +52,20 @@ export function AdminSidebar({
 
   const visibleItems = ADMIN_ITEMS.filter((item) => !item.adminOnly || user.role === "ADMIN");
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileOpen]);
+
   async function handleLogout() {
     setLoggingOut(true);
     try {
@@ -66,8 +80,8 @@ export function AdminSidebar({
 
   return (
     <>
-      {/* Mobile Header */}
-      <div className="sticky top-0 z-30 flex items-center justify-between bg-brand-deep px-4 py-2 text-white shadow-md lg:hidden">
+      {/* Mobile / Tablet Top Header (< lg) */}
+      <div className="sticky top-0 z-30 flex items-center justify-between bg-brand-deep px-4 pb-2.5 pt-[calc(0.5rem+env(safe-area-inset-top))] text-white shadow-md lg:hidden">
         <Link href="/admin" className="flex items-center gap-2">
           {siteSettings?.logoUrl ? (
             <Image
@@ -91,53 +105,106 @@ export function AdminSidebar({
         </Link>
         <button
           type="button"
-          onClick={() => setMobileOpen((v) => !v)}
-          aria-label="Toggle menu admin"
-          className="rounded-lg bg-white/15 p-2 text-white"
+          onClick={() => setMobileOpen(true)}
+          aria-expanded={mobileOpen}
+          aria-label="Buka menu admin"
+          className="inline-flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25"
         >
-          {mobileOpen ? (
-            <X className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          )}
+          <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Full-Height Slide-Over Drawer for Admin (< lg) */}
       {mobileOpen && (
-        <div className="border-b border-slate-200 bg-white p-4 shadow-lg lg:hidden">
-          <nav className="grid grid-cols-2 gap-1.5">
-            {visibleItems.map((item) => {
-              const Icon = item.icon;
-              const active =
-                item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigasi panel admin"
+          className="fixed inset-0 z-[65] flex justify-end lg:hidden"
+        >
+          <button
+            type="button"
+            aria-label="Tutup menu admin"
+            onClick={() => setMobileOpen(false)}
+            className="fixed inset-0 bg-slate-950/55 backdrop-blur-[1px]"
+          />
+
+          <div className="relative z-10 flex h-dvh w-[min(85vw,320px)] flex-col bg-white shadow-2xl">
+            <div className="bg-brand-deep px-4 pb-4 pt-[calc(0.85rem+env(safe-area-inset-top))] text-white">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-heading text-sm font-extrabold text-white">
+                  Panel Pustakawan
+                </span>
+                <button
+                  type="button"
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold ${
-                    active ? "bg-brand-deep text-white" : "text-slate-700 hover:bg-slate-100"
-                  }`}
+                  aria-label="Tutup menu admin"
+                  className="inline-flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25"
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
-          <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3">
-            <Link href="/" className="af-btn-secondary flex-1 py-2 text-xs">
-              Portal Publik
-            </Link>
-            <button
-              type="button"
-              disabled={loggingOut}
-              onClick={handleLogout}
-              className="af-btn-secondary flex-1 py-2 text-xs text-rose-600"
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="mt-3 rounded-xl bg-white/12 px-3 py-2 text-xs">
+                <p className="truncate font-semibold text-white">{user.fullName}</p>
+                <p className="font-mono text-[11px] text-blue-100">
+                  {user.role} &middot; {user.memberCode}
+                </p>
+              </div>
+            </div>
+
+            <nav
+              aria-label="Menu admin seluler"
+              className="flex-1 space-y-1 overflow-y-auto overscroll-contain p-3"
             >
-              Keluar
-            </button>
+              {visibleItems.map((item) => {
+                const Icon = item.icon;
+                const active =
+                  item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex min-h-[44px] touch-manipulation items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+                      active
+                        ? "bg-brand-soft text-brand-deep"
+                        : "text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="space-y-2 border-t border-slate-100 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/"
+                  onClick={() => setMobileOpen(false)}
+                  className="af-btn-secondary px-3 py-2 text-xs"
+                >
+                  Portal Publik
+                </Link>
+                <Link
+                  href="/dashboard"
+                  onClick={() => setMobileOpen(false)}
+                  className="af-btn-secondary px-3 py-2 text-xs"
+                >
+                  Dasbor
+                </Link>
+              </div>
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={handleLogout}
+                className="af-btn-secondary w-full border-rose-200 py-2 text-xs text-rose-600 hover:bg-rose-50"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                {loggingOut ? "Keluar..." : "Keluar Sesi"}
+              </button>
+            </div>
           </div>
         </div>
       )}

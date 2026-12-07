@@ -114,9 +114,9 @@ export function AuthModal({ open, initialMode, redirectNext, onClose }: AuthModa
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-heading"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
     >
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div className="flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl">
         {/* Header #1E6CC7 */}
         <div className="flex items-center justify-between bg-brand-deep px-6 py-4 text-white">
           <div className="flex items-center gap-2.5">
@@ -135,7 +135,7 @@ export function AuthModal({ open, initialMode, redirectNext, onClose }: AuthModa
             disabled={loading}
             onClick={onClose}
             aria-label="Tutup modal autentikasi"
-            className="rounded-lg p-1.5 text-white/80 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="inline-flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-xl text-white/80 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -150,7 +150,7 @@ export function AuthModal({ open, initialMode, redirectNext, onClose }: AuthModa
               setErrorMessage(null);
               setFieldErrors({});
             }}
-            className={`rounded-xl py-2 text-sm font-semibold transition-colors ${
+            className={`min-h-[44px] touch-manipulation rounded-xl py-2 text-sm font-semibold transition-colors ${
               mode === "login"
                 ? "bg-white text-brand-deep shadow-sm"
                 : "text-slate-600 hover:text-slate-900"
@@ -165,7 +165,7 @@ export function AuthModal({ open, initialMode, redirectNext, onClose }: AuthModa
               setErrorMessage(null);
               setFieldErrors({});
             }}
-            className={`rounded-xl py-2 text-sm font-semibold transition-colors ${
+            className={`min-h-[44px] touch-manipulation rounded-xl py-2 text-sm font-semibold transition-colors ${
               mode === "signup"
                 ? "bg-white text-brand-deep shadow-sm"
                 : "text-slate-600 hover:text-slate-900"
@@ -175,7 +175,7 @@ export function AuthModal({ open, initialMode, redirectNext, onClose }: AuthModa
           </button>
         </div>
 
-        <div className="p-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:p-6">
           {errorMessage && (
             <div
               role="alert"

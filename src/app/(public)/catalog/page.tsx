@@ -98,14 +98,14 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {result.items.map((book) => {
               const isAvailable = book.format === "EBOOK" || book.availableCopies > 0;
               return (
                 <Link
                   key={book.id}
                   href={`/catalog/${book.id}`}
-                  className="group af-card flex flex-col p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-md"
+                  className="group af-card flex flex-col p-2.5 touch-manipulation transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-md sm:p-3.5"
                 >
                   <BookCover
                     title={book.title}

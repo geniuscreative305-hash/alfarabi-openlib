@@ -89,9 +89,9 @@ export function ChangePasswordModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="change-password-heading"
-      className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-[85] flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
     >
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div className="flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl">
         <div className="flex items-center justify-between bg-brand-deep px-6 py-4 text-white">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15">
@@ -120,7 +120,7 @@ export function ChangePasswordModal({
           )}
         </div>
 
-        <div className="p-6 space-y-4">
+        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:p-6">
           {forced && (
             <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />

@@ -235,7 +235,7 @@ export function UsersAuditManager({
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="bg-slate-50 text-slate-600">
+            <thead className="whitespace-nowrap bg-slate-50 text-slate-600">
               <tr>
                 <th className="px-4 py-3 font-semibold">NIM / Anggota</th>
                 <th className="px-4 py-3 font-semibold">Prodi &amp; Semester</th>
@@ -255,7 +255,7 @@ export function UsersAuditManager({
                 paginatedUsers.map((u) => {
                   const isSelf = u.id === currentUserId;
                   return (
-                    <tr key={u.id} className="hover:bg-slate-50/70">
+                    <tr key={u.id} className="whitespace-nowrap hover:bg-slate-50/70">
                       <td className="px-4 py-2.5">
                         <p className="font-semibold text-slate-900">
                           {u.fullName}{" "}
@@ -432,7 +432,7 @@ export function UsersAuditManager({
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-600">
+            <thead className="whitespace-nowrap bg-slate-50 text-slate-600">
               <tr>
                 <th className="px-4 py-3 font-semibold">Waktu (WIB)</th>
                 <th className="px-4 py-3 font-semibold">Aktor</th>
@@ -443,7 +443,7 @@ export function UsersAuditManager({
             </thead>
             <tbody className="divide-y divide-slate-100">
               {paginatedLogs.map((log) => (
-                <tr key={log.id} className="hover:bg-slate-50/70">
+                <tr key={log.id} className="whitespace-nowrap hover:bg-slate-50/70">
                   <td className="px-4 py-2.5 font-mono text-slate-500">
                     {formatDateTimeId(log.createdAt)}
                   </td>
