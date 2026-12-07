@@ -30,13 +30,11 @@ export function getDb(): NeonDatabase<typeof schema> {
   }
 
   const connectionString = normalizeNeonUrl(process.env.DATABASE_URL ?? "");
-  const pool = new Pool({ connectionString });
+  const pool = new Pool({ connectionString, max: 5 });
   const database = drizzle(pool, { schema });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForDb.__afPool = pool;
-    globalForDb.__afDb = database;
-  }
+  globalForDb.__afPool = pool;
+  globalForDb.__afDb = database;
 
   return database;
 }

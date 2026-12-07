@@ -34,6 +34,21 @@ export const bookRequestStatusEnum = pgEnum("book_request_status", [
 export const suggestionStatusEnum = pgEnum("suggestion_status", ["NEW", "READ", "RESOLVED"]);
 export const eventStatusEnum = pgEnum("event_status", ["OPEN", "CLOSED"]);
 export const visitTypeEnum = pgEnum("visit_type", ["PHYSICAL_CHECKIN", "DIGITAL_ACCESS"]);
+export const academicWorkTypeEnum = pgEnum("academic_work_type", [
+  "SKRIPSI",
+  "TUGAS_AKHIR",
+  "MAKALAH",
+  "ARTIKEL_JURNAL",
+  "PROSIDING",
+  "MODUL",
+  "LAINNYA",
+]);
+export const academicWorkStatusEnum = pgEnum("academic_work_status", [
+  "PENDING",
+  "REVISION",
+  "APPROVED",
+  "REJECTED",
+]);
 
 export const users = pgTable(
   "users",
@@ -358,6 +373,59 @@ export const auditLogs = pgTable(
   ]
 );
 
+export const academicWorks = pgTable(
+  "academic_works",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workCode: text("work_code").notNull().unique(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    authorName: text("author_name").notNull(),
+    authorNim: text("author_nim"),
+    prodi: text("prodi").notNull().default(""),
+    semester: text("semester").notNull().default(""),
+    workType: academicWorkTypeEnum("work_type").notNull().default("SKRIPSI"),
+    title: text("title").notNull(),
+    abstract: text("abstract").notNull(),
+    keywords: text("keywords").notNull().default(""),
+    advisor: text("advisor").notNull().default(""),
+    publishYear: integer("publish_year").notNull(),
+    fileUrl: text("file_url").notNull(),
+    coverUrl: text("cover_url"),
+    status: academicWorkStatusEnum("status").notNull().default("PENDING"),
+    reviewerNote: text("reviewer_note").notNull().default(""),
+    reviewedBy: uuid("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    viewCount: integer("view_count").notNull().default(0),
+    downloadCount: integer("download_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("academic_works_status_idx").on(table.status),
+    index("academic_works_user_idx").on(table.userId),
+    index("academic_works_title_idx").on(table.title),
+    index("academic_works_year_idx").on(table.publishYear),
+  ]
+);
+
+export const siteSettings = pgTable("site_settings", {
+  id: integer("id").primaryKey().default(1),
+  siteName: text("site_name").notNull().default("Al Farabi Open Library"),
+  siteTagline: text("site_tagline").notNull().default("Open Library"),
+  siteDescription: text("site_description")
+    .notNull()
+    .default(
+      "Katalog terbuka, repositori buku digital, layanan sirkulasi mandiri, dan reservasi ruang baca Al Farabi Open Library."
+    ),
+  logoUrl: text("logo_url"),
+  faviconUrl: text("favicon_url"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export type User = typeof users.$inferSelect;
 export type Book = typeof books.$inferSelect;
 export type Category = typeof categories.$inferSelect;
@@ -371,4 +439,6 @@ export type NewsArticle = typeof news.$inferSelect;
 export type EResource = typeof eResources.$inferSelect;
 export type OperationalHour = typeof operationalHours.$inferSelect;
 export type AuditLog = typeof auditLogs.$inferSelect;
+export type AcademicWork = typeof academicWorks.$inferSelect;
+export type SiteSetting = typeof siteSettings.$inferSelect;
 

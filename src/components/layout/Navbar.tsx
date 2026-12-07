@@ -17,17 +17,25 @@ import { AuthModal } from "@/components/auth/AuthModal";
 import { ChangePasswordModal } from "@/components/dashboard/ChangePasswordModal";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { SessionUser } from "@/lib/auth";
+import type { SiteBranding } from "@/lib/queries";
 
 const NAV_LINKS = [
   { href: "/", label: "Beranda" },
   { href: "/catalog", label: "Katalog" },
+  { href: "/karya", label: "Karya Ilmiah" },
   { href: "/layanan", label: "Layanan" },
   { href: "/panduan", label: "Panduan" },
   { href: "/berita", label: "Berita & Event" },
   { href: "/tentang", label: "Tentang" },
 ];
 
-export function Navbar({ user }: { user: SessionUser | null }) {
+export function Navbar({
+  user,
+  siteSettings,
+}: {
+  user: SessionUser | null;
+  siteSettings?: SiteBranding;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -77,15 +85,23 @@ export function Navbar({ user }: { user: SessionUser | null }) {
             href="/"
             className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-brand-deep shadow-sm">
-              <BookOpen className="h-5 w-5" aria-hidden="true" />
+            <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-white p-1 text-brand-deep shadow-sm">
+              {siteSettings?.logoUrl ? (
+                <img
+                  src={siteSettings.logoUrl}
+                  alt={siteSettings.siteName}
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <BookOpen className="h-5 w-5" aria-hidden="true" />
+              )}
             </span>
             <div className="leading-tight">
-              <span className="block font-heading text-sm font-extrabold tracking-tight text-white sm:text-base">
-                Al Farabi
+              <span className="block max-w-[140px] truncate font-heading text-sm font-extrabold tracking-tight text-white sm:max-w-[190px] sm:text-base">
+                {siteSettings?.siteName || "Al Farabi"}
               </span>
-              <span className="block text-[11px] font-medium text-blue-100">
-                Open Library
+              <span className="block max-w-[140px] truncate text-[11px] font-medium text-blue-100 sm:max-w-[190px]">
+                {siteSettings?.siteTagline || "Open Library"}
               </span>
             </div>
           </Link>

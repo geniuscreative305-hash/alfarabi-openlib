@@ -3,14 +3,15 @@ import { FloatingHelpers } from "@/components/layout/FloatingHelpers";
 import { Footer } from "@/components/layout/Footer";
 import { Navbar } from "@/components/layout/Navbar";
 import { getSession } from "@/lib/auth";
+import { getSiteSettings } from "@/lib/queries";
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const session = await getSession();
+  const [session, siteSettings] = await Promise.all([getSession(), getSiteSettings()]);
 
   return (
     <div className="flex min-h-screen flex-col">
       <Suspense fallback={<div className="h-[76px]" />}>
-        <Navbar user={session?.user ?? null} />
+        <Navbar user={session?.user ?? null} siteSettings={siteSettings} />
       </Suspense>
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 sm:px-6 lg:px-8">
         {children}

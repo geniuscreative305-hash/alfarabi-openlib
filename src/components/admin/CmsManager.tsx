@@ -14,6 +14,7 @@ import {
   saveNewsAction,
   saveOperationalHourAction,
 } from "@/actions/admin-cms";
+import { BlobUploadField } from "@/components/ui/BlobUploadField";
 import { useToast } from "@/components/ui/ToastProvider";
 import type {
   Banner,
@@ -52,12 +53,14 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
   const [evDesc, setEvDesc] = useState("");
   const [evStatus, setEvStatus] = useState<"OPEN" | "CLOSED">("OPEN");
   const [evRegUrl, setEvRegUrl] = useState("");
+  const [evPosterUrl, setEvPosterUrl] = useState("");
 
   // News form
   const [nTitle, setNTitle] = useState("");
   const [nSlug, setNSlug] = useState("");
   const [nExcerpt, setNExcerpt] = useState("");
   const [nContent, setNContent] = useState("");
+  const [nImageUrl, setNImageUrl] = useState("");
 
   // E-Resource form
   const [rName, setRName] = useState("");
@@ -155,12 +158,12 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
               placeholder="Tautan (/catalog atau https://...)"
               className="af-input"
             />
-            <input
-              type="url"
+            <BlobUploadField
+              scope="cms-banner"
+              label="Gambar Banner (Opsional)"
+              helperText="Unggah gambar banner ke Vercel Blob (maks. 5 MB)"
               value={bImageUrl}
-              onChange={(e) => setBImageUrl(e.target.value)}
-              placeholder="URL Gambar https:// (opsional)"
-              className="af-input"
+              onChange={setBImageUrl}
             />
             <button type="submit" disabled={busy} className="af-btn-primary w-full">
               <Plus className="h-4 w-4" aria-hidden="true" />
@@ -212,6 +215,7 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
                     description: evDesc,
                     status: evStatus,
                     registrationUrl: evRegUrl || null,
+                    posterUrl: evPosterUrl || null,
                   }),
                 () => {
                   setEvTitle("");
@@ -219,6 +223,7 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
                   setEvLocation("");
                   setEvDesc("");
                   setEvRegUrl("");
+                  setEvPosterUrl("");
                 }
               );
             }}
@@ -272,6 +277,13 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
               onChange={(e) => setEvRegUrl(e.target.value)}
               placeholder="URL Pendaftaran https:// (opsional)"
               className="af-input"
+            />
+            <BlobUploadField
+              scope="cms-event"
+              label="Poster Agenda / Event (Opsional)"
+              helperText="Unggah poster kegiatan ke Vercel Blob (maks. 5 MB)"
+              value={evPosterUrl}
+              onChange={setEvPosterUrl}
             />
             <textarea
               rows={3}
@@ -340,6 +352,7 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
                     slug: nSlug,
                     excerpt: nExcerpt,
                     content: nContent,
+                    imageUrl: nImageUrl || null,
                     isPublished: true,
                   }),
                 () => {
@@ -347,6 +360,7 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
                   setNSlug("");
                   setNExcerpt("");
                   setNContent("");
+                  setNImageUrl("");
                 }
               );
             }}
@@ -377,6 +391,13 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
               onChange={(e) => setNExcerpt(e.target.value)}
               placeholder="Ringkasan (1-2 kalimat)"
               className="af-input"
+            />
+            <BlobUploadField
+              scope="cms-news"
+              label="Gambar Utama Berita (Opsional)"
+              helperText="Unggah foto berita PNG/JPG/WebP ke Vercel Blob (maks. 5 MB)"
+              value={nImageUrl}
+              onChange={setNImageUrl}
             />
             <textarea
               rows={5}

@@ -1,5 +1,8 @@
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
 import fs from "fs";
+
+loadEnv({ path: ".env.local" });
+loadEnv();
 import path from "path";
 import bcrypt from "bcryptjs";
 import { getDb } from "./index";

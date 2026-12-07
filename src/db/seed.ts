@@ -1,5 +1,8 @@
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
 import bcrypt from "bcryptjs";
+
+loadEnv({ path: ".env.local" });
+loadEnv();
 import { eq } from "drizzle-orm";
 import { getDb } from "./index";
 import {

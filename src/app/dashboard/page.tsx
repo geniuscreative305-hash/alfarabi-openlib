@@ -4,8 +4,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MemberDashboardClient } from "@/components/dashboard/MemberDashboardClient";
 import { MemberQrCard } from "@/components/dashboard/MemberQrCard";
+import { StudentWorksPanel } from "@/components/dashboard/StudentWorksPanel";
 import { db } from "@/db";
 import {
+  academicWorks,
   bookmarks,
   bookRequests,
   books,
@@ -26,7 +28,7 @@ export default async function MemberDashboardPage() {
   const session = await requireAuth({ redirectTo: "/?auth=login&next=/dashboard" });
   const userId = session.user.id;
 
-  const [userLoans, userBookmarks, userReservations, userRequests, userSuggestions] =
+  const [userLoans, userBookmarks, userReservations, userRequests, userSuggestions, userWorks] =
     await Promise.all([
       db
         .select({
@@ -76,6 +78,11 @@ export default async function MemberDashboardPage() {
         .from(suggestions)
         .where(eq(suggestions.userId, userId))
         .orderBy(desc(suggestions.createdAt)),
+      db
+        .select()
+        .from(academicWorks)
+        .where(and(eq(academicWorks.userId, userId), isNull(academicWorks.deletedAt)))
+        .orderBy(desc(academicWorks.createdAt)),
     ]);
 
   // Check if any borrowed books have HOLD queue from other members
@@ -198,6 +205,33 @@ export default async function MemberDashboardPage() {
           </div>
         </div>
       </div>
+
+      <StudentWorksPanel
+        defaultAuthorName={session.user.fullName}
+        defaultProdi={session.user.prodi ?? ""}
+        defaultSemester={session.user.semester ?? ""}
+        mustChangePassword={session.user.mustChangePassword}
+        works={userWorks.map((w) => ({
+          id: w.id,
+          workCode: w.workCode,
+          authorName: w.authorName,
+          prodi: w.prodi,
+          semester: w.semester,
+          workType: w.workType,
+          title: w.title,
+          abstract: w.abstract,
+          keywords: w.keywords,
+          advisor: w.advisor,
+          publishYear: w.publishYear,
+          fileUrl: w.fileUrl,
+          coverUrl: w.coverUrl,
+          status: w.status,
+          reviewerNote: w.reviewerNote,
+          viewCount: w.viewCount,
+          downloadCount: w.downloadCount,
+          createdAt: w.createdAt.toISOString(),
+        }))}
+      />
 
       <MemberDashboardClient
         userName={session.user.fullName}

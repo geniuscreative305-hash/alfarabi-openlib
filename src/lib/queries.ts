@@ -16,6 +16,7 @@ import {
 import { unstable_cache } from "next/cache";
 import { db } from "@/db";
 import {
+  academicWorks,
   banners,
   books,
   bookViews,
@@ -27,6 +28,7 @@ import {
   news,
   operationalHours,
   roomReservations,
+  siteSettings,
 } from "@/db/schema";
 import { getJakartaTodayRange } from "./format";
 
@@ -38,7 +40,144 @@ export const CACHE_TAGS = {
   hours: "portal:hours",
   books: "portal:books",
   analytics: "portal:analytics",
+  works: "portal:works",
+  siteSettings: "portal:site-settings",
 } as const;
+
+export interface SiteBranding {
+  siteName: string;
+  siteTagline: string;
+  siteDescription: string;
+  logoUrl: string | null;
+  faviconUrl: string | null;
+}
+
+export const DEFAULT_SITE_BRANDING: SiteBranding = {
+  siteName: "Al Farabi Open Library",
+  siteTagline: "Open Library",
+  siteDescription:
+    "Katalog terbuka, repositori buku digital, layanan sirkulasi mandiri, dan reservasi ruang baca Al Farabi Open Library.",
+  logoUrl: null,
+  faviconUrl: null,
+};
+
+export const getSiteSettings = unstable_cache(
+  async (): Promise<SiteBranding> => {
+    try {
+      const [row] = await db
+        .select({
+          siteName: siteSettings.siteName,
+          siteTagline: siteSettings.siteTagline,
+          siteDescription: siteSettings.siteDescription,
+          logoUrl: siteSettings.logoUrl,
+          faviconUrl: siteSettings.faviconUrl,
+        })
+        .from(siteSettings)
+        .where(eq(siteSettings.id, 1))
+        .limit(1);
+
+      return row ?? DEFAULT_SITE_BRANDING;
+    } catch {
+      return DEFAULT_SITE_BRANDING;
+    }
+  },
+  ["site-settings"],
+  { revalidate: 120, tags: [CACHE_TAGS.siteSettings] }
+);
+
+export const getLatestApprovedWorks = unstable_cache(
+  async (limitCount = 6) => {
+    return db
+      .select()
+      .from(academicWorks)
+      .where(and(eq(academicWorks.status, "APPROVED"), isNull(academicWorks.deletedAt)))
+      .orderBy(desc(academicWorks.reviewedAt), desc(academicWorks.createdAt))
+      .limit(limitCount);
+  },
+  ["latest-approved-works"],
+  { revalidate: 90, tags: [CACHE_TAGS.works] }
+);
+
+export interface WorksQueryParams {
+  q?: string;
+  type?: string;
+  prodi?: string;
+  year?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export async function searchApprovedWorks(params: WorksQueryParams) {
+  const page = Math.max(1, params.page ?? 1);
+  const pageSize = Math.min(24, Math.max(6, params.pageSize ?? 12));
+  const offset = (page - 1) * pageSize;
+
+  const conditions = [eq(academicWorks.status, "APPROVED"), isNull(academicWorks.deletedAt)];
+
+  const q = params.q?.trim();
+  if (q) {
+    const pattern = `%${q}%`;
+    const searchCond = or(
+      ilike(academicWorks.title, pattern),
+      ilike(academicWorks.authorName, pattern),
+      ilike(academicWorks.keywords, pattern),
+      ilike(academicWorks.abstract, pattern),
+      ilike(academicWorks.workCode, pattern),
+      ilike(academicWorks.advisor, pattern)
+    );
+    if (searchCond) conditions.push(searchCond);
+  }
+
+  if (
+    params.type &&
+    ["SKRIPSI", "TUGAS_AKHIR", "MAKALAH", "ARTIKEL_JURNAL", "PROSIDING", "MODUL", "LAINNYA"].includes(
+      params.type
+    )
+  ) {
+    conditions.push(
+      eq(
+        academicWorks.workType,
+        params.type as
+          | "SKRIPSI"
+          | "TUGAS_AKHIR"
+          | "MAKALAH"
+          | "ARTIKEL_JURNAL"
+          | "PROSIDING"
+          | "MODUL"
+          | "LAINNYA"
+      )
+    );
+  }
+
+  if (params.prodi && params.prodi !== "all") {
+    conditions.push(eq(academicWorks.prodi, params.prodi));
+  }
+
+  if (params.year) {
+    const parsedYear = Number.parseInt(params.year, 10);
+    if (!Number.isNaN(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100) {
+      conditions.push(eq(academicWorks.publishYear, parsedYear));
+    }
+  }
+
+  const whereExpr = and(...conditions);
+
+  const [countResult, items] = await Promise.all([
+    db.select({ total: count(academicWorks.id) }).from(academicWorks).where(whereExpr),
+    db
+      .select()
+      .from(academicWorks)
+      .where(whereExpr)
+      .orderBy(desc(academicWorks.reviewedAt), desc(academicWorks.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  const totalItems = countResult[0]?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+
+  return { items, totalItems, page, pageSize, totalPages };
+}
 
 export const getPortalStats = unstable_cache(
   async () => {

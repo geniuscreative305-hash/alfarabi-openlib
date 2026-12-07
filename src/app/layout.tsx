@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { cookies } from "next/headers";
 import { ToastProvider } from "@/components/ui/ToastProvider";
+import { getSiteSettings } from "@/lib/queries";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -25,14 +26,25 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ["400", "500", "600", "700"],
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Al Farabi Open Library — Portal Perpustakaan Terbuka & Repositori Digital",
-    template: "%s | Al Farabi Open Library",
-  },
-  description:
-    "Katalog terbuka, repositori buku digital, layanan sirkulasi mandiri, dan reservasi ruang baca Al Farabi Open Library.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings();
+  return {
+    title: {
+      default: `${settings.siteName} — Portal Perpustakaan Terbuka & Repositori Digital`,
+      template: `%s | ${settings.siteName}`,
+    },
+    description: settings.siteDescription,
+    ...(settings.faviconUrl
+      ? {
+          icons: {
+            icon: settings.faviconUrl,
+            shortcut: settings.faviconUrl,
+            apple: settings.faviconUrl,
+          },
+        }
+      : {}),
+  };
+}
 
 export default async function RootLayout({
   children,

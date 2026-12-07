@@ -4,8 +4,11 @@ import { NextResponse, type NextRequest } from "next/server";
 const SESSION_COOKIE_NAME = "af_session";
 
 function getSecretBytes(): Uint8Array {
-  const secret = process.env.AUTH_SECRET;
+  const secret = (process.env.AUTH_SECRET ?? process.env.SESSION_SECRET ?? "").trim();
   if (!secret || secret.length < 32) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("AUTH_SECRET atau SESSION_SECRET belum dikonfigurasi.");
+    }
     return new TextEncoder().encode("dev-only-alfarabi-open-library-secret-key-min-32-chars");
   }
   return new TextEncoder().encode(secret);

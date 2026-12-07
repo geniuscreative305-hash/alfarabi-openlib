@@ -1,6 +1,6 @@
 import { like, sql } from "drizzle-orm";
 import type { DbTransaction } from "@/db";
-import { books, loans, roomReservations, users } from "@/db/schema";
+import { academicWorks, books, loans, roomReservations, users } from "@/db/schema";
 import { getJakartaParts } from "./format";
 
 function extractMaxSuffix(codes: string[], prefix: string): number {
@@ -69,6 +69,21 @@ export async function generateNextCatalogCode(tx: DbTransaction): Promise<string
     .select({ code: books.catalogCode })
     .from(books)
     .where(like(books.catalogCode, `${prefix}%`));
+  const nextNum = extractMaxSuffix(
+    rows.map((r) => r.code),
+    prefix
+  ) + 1;
+  return `${prefix}${String(nextNum).padStart(4, "0")}`;
+}
+
+export async function generateNextWorkCode(tx: DbTransaction): Promise<string> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(910005)`);
+  const { year } = getJakartaParts();
+  const prefix = `WORK-${year}-`;
+  const rows = await tx
+    .select({ code: academicWorks.workCode })
+    .from(academicWorks)
+    .where(like(academicWorks.workCode, `${prefix}%`));
   const nextNum = extractMaxSuffix(
     rows.map((r) => r.code),
     prefix

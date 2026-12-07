@@ -248,3 +248,71 @@ export const userRoleUpdateSchema = z.object({
   role: z.enum(["ADMIN", "STAFF", "MEMBER"]),
 });
 
+export const academicWorkTypeValues = [
+  "SKRIPSI",
+  "TUGAS_AKHIR",
+  "MAKALAH",
+  "ARTIKEL_JURNAL",
+  "PROSIDING",
+  "MODUL",
+  "LAINNYA",
+] as const;
+
+export const academicWorkStatusValues = [
+  "PENDING",
+  "REVISION",
+  "APPROVED",
+  "REJECTED",
+] as const;
+
+export const studentWorkSchema = z.object({
+  id: z.string().uuid().optional(),
+  authorName: z.string().trim().min(3, "Nama penulis minimal 3 karakter.").max(140),
+  prodi: z.string().trim().min(2, "Program studi wajib diisi.").max(100),
+  semester: z.string().trim().max(40).default(""),
+  workType: z.enum(academicWorkTypeValues),
+  title: z.string().trim().min(5, "Judul karya minimal 5 karakter.").max(260),
+  abstract: z.string().trim().min(30, "Abstrak minimal 30 karakter.").max(5000),
+  keywords: z.string().trim().max(300).default(""),
+  advisor: z.string().trim().max(160).default(""),
+  publishYear: z.coerce
+    .number()
+    .int()
+    .min(2000, "Tahun karya tidak valid.")
+    .max(new Date().getFullYear() + 1, "Tahun karya melebihi batas wajar."),
+  fileUrl: z
+    .string()
+    .trim()
+    .refine((v) => isStrictHttpsUrl(v), "Berkas PDF karya wajib diunggah atau berupa URL https:// yang valid."),
+  coverUrl: optionalHttpsSchema,
+});
+
+export const adminWorkSchema = studentWorkSchema.extend({
+  authorNim: z.string().trim().max(40).optional().nullable(),
+  status: z.enum(academicWorkStatusValues).default("APPROVED"),
+  reviewerNote: z.string().trim().max(1000).default(""),
+});
+
+export const moderateWorkSchema = z
+  .object({
+    workId: z.string().uuid(),
+    status: z.enum(academicWorkStatusValues),
+    reviewerNote: z.string().trim().max(1000).default(""),
+  })
+  .refine(
+    (d) =>
+      (d.status !== "REVISION" && d.status !== "REJECTED") || d.reviewerNote.trim().length >= 5,
+    {
+      message: "Catatan revisi atau alasan penolakan wajib diisi minimal 5 karakter.",
+      path: ["reviewerNote"],
+    }
+  );
+
+export const siteSettingsSchema = z.object({
+  siteName: z.string().trim().min(3, "Nama situs minimal 3 karakter.").max(100),
+  siteTagline: z.string().trim().min(2, "Subjudul/tagline minimal 2 karakter.").max(80),
+  siteDescription: z.string().trim().min(10, "Deskripsi situs minimal 10 karakter.").max(400),
+  logoUrl: optionalHttpsSchema,
+  faviconUrl: optionalHttpsSchema,
+});
+

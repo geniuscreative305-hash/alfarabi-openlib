@@ -4,6 +4,7 @@ import { Archive, Pencil, Plus, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createBookAction, softDeleteBookAction, updateBookAction } from "@/actions/catalog";
+import { BlobUploadField } from "@/components/ui/BlobUploadField";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { useToast } from "@/components/ui/ToastProvider";
 import { formatBookFormatLabel } from "@/lib/format";
@@ -402,29 +403,23 @@ export function CatalogManager({ books, categories }: CatalogManagerProps) {
                   </>
                 )}
 
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    URL Sampul (Opsional, wajib https://)
-                  </label>
-                  <input
-                    type="url"
+                <div className="sm:col-span-2">
+                  <BlobUploadField
+                    scope="catalog-cover"
+                    label="Sampul Buku (Opsional)"
+                    helperText="Unggah gambar sampul PNG/JPG/WebP ke Vercel Blob (maks. 5 MB)"
                     value={form.coverUrl}
-                    onChange={(e) => setForm({ ...form, coverUrl: e.target.value })}
-                    placeholder="https://..."
-                    className="af-input"
+                    onChange={(url) => setForm({ ...form, coverUrl: url })}
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    URL E-Book (Wajib https:// untuk E-Book/Hybrid)
-                  </label>
-                  <input
-                    type="url"
+                <div className="sm:col-span-2">
+                  <BlobUploadField
+                    scope="catalog-ebook"
+                    label="Berkas E-Book PDF (Wajib untuk E-Book/Hybrid)"
+                    helperText="Unggah PDF e-book ke Vercel Blob (maks. 25 MB) atau tempel tautan https://"
                     required={form.format !== "PHYSICAL"}
                     value={form.ebookUrl}
-                    onChange={(e) => setForm({ ...form, ebookUrl: e.target.value })}
-                    placeholder="https://..."
-                    className="af-input"
+                    onChange={(url) => setForm({ ...form, ebookUrl: url })}
                   />
                 </div>
 

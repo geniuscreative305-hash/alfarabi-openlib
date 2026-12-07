@@ -6,10 +6,12 @@ import {
   BookOpen,
   ClipboardList,
   ExternalLink,
+  GraduationCap,
   LayoutDashboard,
   LogOut,
   Menu,
   Newspaper,
+  Settings,
   ShieldCheck,
   Users,
   X,
@@ -20,17 +22,26 @@ import { useState } from "react";
 import { logoutAction } from "@/actions/auth";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { SessionUser } from "@/lib/auth";
+import type { SiteBranding } from "@/lib/queries";
 
 const ADMIN_ITEMS = [
   { href: "/admin", label: "Ringkasan & Check-In", icon: LayoutDashboard, adminOnly: false },
   { href: "/admin/catalog", label: "Katalog Koleksi", icon: BookCopy, adminOnly: false },
+  { href: "/admin/works", label: "Karya Mahasiswa", icon: GraduationCap, adminOnly: false },
   { href: "/admin/circulation", label: "Meja Sirkulasi", icon: ArrowLeftRight, adminOnly: false },
   { href: "/admin/services", label: "Moderasi Layanan", icon: ClipboardList, adminOnly: false },
   { href: "/admin/cms", label: "CMS Portal", icon: Newspaper, adminOnly: false },
   { href: "/admin/users", label: "Pengguna & Audit", icon: Users, adminOnly: true },
+  { href: "/admin/settings", label: "Pengaturan Situs", icon: Settings, adminOnly: true },
 ];
 
-export function AdminSidebar({ user }: { user: SessionUser }) {
+export function AdminSidebar({
+  user,
+  siteSettings,
+}: {
+  user: SessionUser;
+  siteSettings?: SiteBranding;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const { notify } = useToast();
@@ -118,11 +129,21 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
       <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
         <div className="bg-brand-deep px-5 py-5 text-white">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-brand-deep">
-              <BookOpen className="h-5 w-5" aria-hidden="true" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1 text-brand-deep">
+              {siteSettings?.logoUrl ? (
+                <img
+                  src={siteSettings.logoUrl}
+                  alt={siteSettings.siteName}
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <BookOpen className="h-5 w-5" aria-hidden="true" />
+              )}
             </span>
-            <div>
-              <p className="font-heading text-sm font-extrabold text-white">Al Farabi Admin</p>
+            <div className="min-w-0">
+              <p className="truncate font-heading text-sm font-extrabold text-white">
+                {siteSettings?.siteName || "Al Farabi Admin"}
+              </p>
               <p className="text-[11px] text-blue-100">Panel Pustakawan</p>
             </div>
           </div>

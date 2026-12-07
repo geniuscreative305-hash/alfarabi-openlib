@@ -46,9 +46,21 @@ Aplikasi ini menyatukan katalog perpustakaan terbuka, repositori buku digital, l
 
 ## ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
 
-- **Status Arsitektur Aktif**: Next.js 15.5.29 App Router + Drizzle ORM + Neon Serverless Pool (`src/db/index.ts`, `src/db/schema.ts`, `src/db/seed.ts`, `src/db/import-mahasiswa.ts`).
-- **Skema Basis Data Aktif**: 18 tabel penuh dengan indeks pencarian, check constraints (`availableCopies >= 0`, `availableCopies <= totalCopies`), dan enum PostgreSQL.
+- **Status Arsitektur Aktif**: Next.js 15.5.29 App Router + Drizzle ORM + Neon Serverless Pool (`src/db/index.ts`, `src/db/schema.ts`, `src/db/seed.ts`, `src/db/import-mahasiswa.ts`) + Vercel Blob (`@vercel/blob` via `/api/blob/upload`).
+- **Skema Basis Data Aktif**: 20 tabel penuh dengan indeks pencarian, check constraints (`availableCopies >= 0`, `availableCopies <= totalCopies`), dan enum PostgreSQL:
+  - 18 tabel inti portal perpustakaan + sirkulasi + CMS + audit log.
   - Tabel `users` memiliki kolom tambahan khusus mahasiswa: `nim` (unik, nullable, terindeks `users_nim_idx`), `prodi` (sementara berlabel `Prodi 1` sampai `Prodi 5`), `semester` (dihitung dari `tahun_masuk`), dan `mustChangePassword` (`boolean`, default `false`).
+  - Tabel `academic_works`: repositori karya ilmiah mahasiswa/civitas (`workCode` sekuensial `WORK-YYYY-XXXX`, jenis karya `SKRIPSI`/`TUGAS_AKHIR`/`MAKALAH`/`ARTIKEL_JURNAL`/`PROSIDING`/`MODUL`/`LAINNYA`, status kurasi `PENDING`/`REVISION`/`APPROVED`/`REJECTED`, catatan kurator, berkas PDF & sampul via Vercel Blob, penghitung lihat & unduh).
+  - Tabel `site_settings`: konfigurasi branding tunggal (`id = 1`) untuk nama portal, tagline, deskripsi meta, `logoUrl`, dan `faviconUrl` dinamis.
+- **Penyimpanan Unggahan Vercel Blob**:
+  - Jalur token unggahan langsung dari browser: `/api/blob/upload` (`@vercel/blob/client`, melewati batas payload 4,5 MB serverless function untuk PDF hingga 20-25 MB).
+  - Proteksi ketat: wajib login (`getSession`), memblokir akun dengan `mustChangePassword = true`, memeriksa izin peran per kategori berkas (`work-pdf`/`work-cover` untuk MEMBER+, `catalog-*`/`cms-*` untuk STAFF/ADMIN, `site-logo`/`site-favicon` khusus ADMIN), validasi prefix folder, dan rate limit 30 unggahan/jam per akun.
+  - Berkas lama yang dikelola Vercel Blob dibersihkan otomatis saat diganti.
+- **Alur Karya Ilmiah & Pengaturan Situs**:
+  - Mahasiswa mengunggah karya PDF di `/dashboard#karya-saya` (status awal `PENDING`), dapat memperbaiki saat `PENDING`/`REVISION`, dan membaca catatan kurasi pustakawan.
+  - Admin/Staff melakukan kurasi (`Setujui`, `Minta Revisi`, `Tolak`), menyunting, mengunggah langsung, atau mengarsipkan karya melalui `/admin/works`.
+  - Karya berstatus `APPROVED` tampil terbuka di `/karya` dan `/karya/[id]` lengkap dengan generator sitasi APA/IEEE/MLA dan pencatatan `DIGITAL_ACCESS`.
+  - Admin mengelola nama portal, logo web (Navbar & Sidebar Admin), dan logo tab browser (Favicon via `generateMetadata()`) melalui `/admin/settings`.
 - **Struktur Login Mahasiswa & Minimisasi Data**:
   - Mahasiswa masuk menggunakan **NIM** (selain email dan username yang tetap aktif untuk akun publik, staf, dan admin) dengan kata sandi bawaan `"12345678"` (disimpan sebagai hash `bcryptjs` 12 putaran).
   - Pendaftaran akun publik (tab **Daftar** pada modal masuk) tetap terbuka untuk anggota umum.
@@ -70,4 +82,6 @@ Aplikasi ini menyatukan katalog perpustakaan terbuka, repositori buku digital, l
 - **Log Pembaruan Resmi**:
   - v1.0.0: Inisialisasi penuh arsitektur, skema 18 tabel, portal publik 10 bagian, katalog + detail, dasbor anggota QR, dan panel admin + audit log.
   - v1.1.0: Integrasi login mahasiswa berbasis NIM (`12345678`), minimisasi data (hanya `nim`, `pass`, `prodi`, `semester` untuk 490 data bersih), modal & guard wajib ganti kata sandi, tampilan Prodi/Semester di Dasbor & Admin, serta fitur Admin Reset Sandi ke default.
+  - v1.1.1: Perbaikan hotfix login produksi (`AUTH_SECRET` dengan fallback `SESSION_SECRET` di `src/lib/auth.ts` & `src/middleware.ts`, cache `Pool` Neon aktif di produksi, serta `try/catch` pada `loginAction` & `signupAction`).
+  - v1.2.0: Penambahan modul Repositori Karya Ilmiah Mahasiswa + moderasi/edit Admin (`/karya`, `/karya/[id]`, `/dashboard#karya-saya`, `/admin/works`), integrasi Vercel Blob (`/api/blob/upload`, `BlobUploadField`) untuk cover katalog, e-book, banner, agenda, berita, PDF karya, logo web, dan favicon, serta menu Pengaturan Situs (`/admin/settings`) dengan branding & favicon dinamis.
 

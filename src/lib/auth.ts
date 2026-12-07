@@ -34,10 +34,12 @@ export interface AuthSession {
 }
 
 function getAuthSecretBytes(): Uint8Array {
-  const secret = process.env.AUTH_SECRET;
+  const secret = (process.env.AUTH_SECRET ?? process.env.SESSION_SECRET ?? "").trim();
   if (!secret || secret.length < 32) {
     if (process.env.NODE_ENV === "production") {
-      throw new Error("AUTH_SECRET wajib diset minimal 32 karakter di lingkungan produksi.");
+      throw new Error(
+        "AUTH_SECRET atau SESSION_SECRET wajib diset minimal 32 karakter di lingkungan produksi."
+      );
     }
     return new TextEncoder().encode("dev-only-alfarabi-open-library-secret-key-min-32-chars");
   }
