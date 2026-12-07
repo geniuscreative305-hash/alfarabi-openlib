@@ -39,9 +39,6 @@ export async function saveSiteSettingsAction(
       .insert(siteSettings)
       .values({
         id: 1,
-        siteName: d.siteName,
-        siteTagline: d.siteTagline,
-        siteDescription: d.siteDescription,
         logoUrl: nextLogoUrl,
         faviconUrl: nextFaviconUrl,
         updatedBy: session.user.id,
@@ -50,9 +47,6 @@ export async function saveSiteSettingsAction(
       .onConflictDoUpdate({
         target: siteSettings.id,
         set: {
-          siteName: d.siteName,
-          siteTagline: d.siteTagline,
-          siteDescription: d.siteDescription,
           logoUrl: nextLogoUrl,
           faviconUrl: nextFaviconUrl,
           updatedBy: session.user.id,
@@ -73,7 +67,6 @@ export async function saveSiteSettingsAction(
       targetType: "site_settings",
       targetId: "1",
       metadata: {
-        siteName: d.siteName,
         hasLogo: Boolean(nextLogoUrl),
         hasFavicon: Boolean(nextFaviconUrl),
       },
@@ -85,7 +78,7 @@ export async function saveSiteSettingsAction(
     revalidatePath("/admin/settings");
     return {
       ok: true,
-      message: "Pengaturan situs, logo web, dan favicon berhasil diperbarui.",
+      message: "Logo web dan favicon berhasil diperbarui.",
     };
   } catch (err) {
     console.error("[saveSiteSettingsAction] Error:", err);

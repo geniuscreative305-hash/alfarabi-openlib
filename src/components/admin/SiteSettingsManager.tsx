@@ -20,9 +20,6 @@ export function SiteSettingsManager({
   const router = useRouter();
   const { notify } = useToast();
 
-  const [siteName, setSiteName] = useState(initialSettings.siteName);
-  const [siteTagline, setSiteTagline] = useState(initialSettings.siteTagline);
-  const [siteDescription, setSiteDescription] = useState(initialSettings.siteDescription);
   const [logoUrl, setLogoUrl] = useState(initialSettings.logoUrl ?? "");
   const [faviconUrl, setFaviconUrl] = useState(initialSettings.faviconUrl ?? "");
   const [saving, setSaving] = useState(false);
@@ -32,9 +29,6 @@ export function SiteSettingsManager({
     setSaving(true);
     try {
       const res = await saveSiteSettingsAction({
-        siteName,
-        siteTagline,
-        siteDescription,
         logoUrl: logoUrl || null,
         faviconUrl: faviconUrl || null,
       });
@@ -43,7 +37,7 @@ export function SiteSettingsManager({
         router.refresh();
       }
     } catch {
-      notify("Gagal menyimpan pengaturan situs.", "error");
+      notify("Gagal menyimpan pengaturan logo situs.", "error");
     } finally {
       setSaving(false);
     }
@@ -79,57 +73,12 @@ export function SiteSettingsManager({
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <form onSubmit={handleSubmit} className="af-card p-6 space-y-5 lg:col-span-7">
+        <form onSubmit={handleSubmit} className="af-card space-y-5 p-6 lg:col-span-7">
           <div className="space-y-4">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Nama Portal / Situs <span className="text-rose-600">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                minLength={3}
-                maxLength={100}
-                value={siteName}
-                onChange={(e) => setSiteName(e.target.value)}
-                className="af-input"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Subjudul / Tagline Navbar <span className="text-rose-600">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                minLength={2}
-                maxLength={80}
-                value={siteTagline}
-                onChange={(e) => setSiteTagline(e.target.value)}
-                className="af-input"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Deskripsi Meta Situs <span className="text-rose-600">*</span>
-              </label>
-              <textarea
-                rows={3}
-                required
-                minLength={10}
-                maxLength={400}
-                value={siteDescription}
-                onChange={(e) => setSiteDescription(e.target.value)}
-                className="af-input"
-              />
-            </div>
-
             <BlobUploadField
               scope="site-logo"
               label="Logo Web (Header Navbar & Sidebar Admin)"
-              helperText="Disarankan PNG/SVG transparan persegi (maks. 2 MB)"
+              helperText="Gunakan gambar logo horizontal yang sudah memuat nama web (PNG/SVG/WebP transparan, maks. 2 MB)"
               value={logoUrl}
               onChange={setLogoUrl}
             />
@@ -146,7 +95,7 @@ export function SiteSettingsManager({
           <div className="flex justify-end border-t border-slate-100 pt-4">
             <button type="submit" disabled={saving} className="af-btn-primary">
               <Save className="h-4 w-4" aria-hidden="true" />
-              {saving ? "Menyimpan..." : "Simpan Pengaturan Situs"}
+              {saving ? "Menyimpan..." : "Simpan Logo & Favicon"}
             </button>
           </div>
         </form>
@@ -154,37 +103,38 @@ export function SiteSettingsManager({
         {/* Live Previews */}
         <div className="space-y-4 lg:col-span-5">
           {/* Navbar Brand Preview */}
-          <div className="af-card p-5 space-y-3">
+          <div className="af-card space-y-3 p-5">
             <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-              Pratinjau Header Navbar
+              Pratinjau Slot Logo di Navbar
             </p>
-            <div className="rounded-2xl bg-brand-deep px-4 py-3 text-white shadow-sm">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-white p-1 text-brand-deep shadow-sm">
-                  {logoUrl ? (
-                    <img
-                      src={logoUrl}
-                      alt="Pratinjau logo"
-                      className="h-full w-full object-contain"
-                    />
-                  ) : (
-                    <BookOpen className="h-5 w-5" aria-hidden="true" />
-                  )}
-                </span>
-                <div className="min-w-0 leading-tight">
-                  <span className="block truncate font-heading text-sm font-extrabold text-white">
-                    {siteName || "Al Farabi Open Library"}
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand-deep px-4 py-2.5 text-white shadow-sm">
+              <div className="flex h-10 max-w-[200px] items-center justify-center overflow-hidden rounded-xl bg-white px-2.5 py-1 shadow-sm">
+                {logoUrl ? (
+                  <img
+                    src={logoUrl}
+                    alt="Pratinjau logo web"
+                    className="h-full w-auto max-w-full object-contain"
+                  />
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-1 text-xs font-bold text-brand-deep">
+                    <BookOpen className="h-4 w-4" aria-hidden="true" />
+                    Area Logo
                   </span>
-                  <span className="block truncate text-[11px] font-medium text-blue-100">
-                    {siteTagline || "Open Library"}
-                  </span>
-                </div>
+                )}
+              </div>
+              <div className="hidden items-center gap-2 text-[11px] font-medium text-blue-100 sm:flex">
+                <span>Beranda</span>
+                <span>Katalog</span>
+                <span>Karya Ilmiah</span>
               </div>
             </div>
+            <p className="text-[11px] text-slate-500">
+              Tidak ada teks tambahan di samping gambar. Ruang putih di kiri Navbar akan menyesuaikan lebar gambar logo Anda secara proporsional.
+            </p>
           </div>
 
           {/* Browser Tab Favicon Preview */}
-          <div className="af-card p-5 space-y-3">
+          <div className="af-card space-y-3 p-5">
             <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
               Pratinjau Tab Browser (Favicon)
             </p>
@@ -202,13 +152,13 @@ export function SiteSettingsManager({
                   )}
                 </span>
                 <span className="max-w-[200px] truncate text-xs font-medium text-slate-800">
-                  {siteName || "Al Farabi Open Library"}
+                  Al Farabi Open Library
                 </span>
               </div>
               <div className="h-2 rounded-b bg-white" />
             </div>
             <p className="text-[11px] text-slate-500">
-              Catatan: sebagian browser menyimpan cache favicon sebentar. Muat ulang penuh (Ctrl+Shift+R) setelah menyimpan agar ikon tab langsung berubah.
+              Muat ulang penuh (Ctrl+Shift+R) setelah menyimpan agar cache favicon pada browser langsung diperbarui.
             </p>
           </div>
         </div>
@@ -216,4 +166,3 @@ export function SiteSettingsManager({
     </div>
   );
 }
-

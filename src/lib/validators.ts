@@ -309,9 +309,6 @@ export const moderateWorkSchema = z
   );
 
 export const siteSettingsSchema = z.object({
-  siteName: z.string().trim().min(3, "Nama situs minimal 3 karakter.").max(100),
-  siteTagline: z.string().trim().min(2, "Subjudul/tagline minimal 2 karakter.").max(80),
-  siteDescription: z.string().trim().min(10, "Deskripsi situs minimal 10 karakter.").max(400),
   logoUrl: optionalHttpsSchema,
   faviconUrl: optionalHttpsSchema,
 });

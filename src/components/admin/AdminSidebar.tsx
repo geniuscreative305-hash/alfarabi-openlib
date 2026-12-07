@@ -67,10 +67,22 @@ export function AdminSidebar({
       {/* Mobile Header */}
       <div className="sticky top-0 z-30 flex items-center justify-between bg-brand-deep px-4 py-3 text-white shadow-md lg:hidden">
         <Link href="/admin" className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-brand-deep">
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <span className="font-heading text-sm font-bold text-white">Admin Al Farabi</span>
+          {siteSettings?.logoUrl ? (
+            <span className="flex h-9 max-w-[160px] items-center justify-center overflow-hidden rounded-lg bg-white px-2 py-1 shadow-sm">
+              <img
+                src={siteSettings.logoUrl}
+                alt="Logo Admin"
+                className="h-full w-auto max-w-full object-contain"
+              />
+            </span>
+          ) : (
+            <>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-brand-deep">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="font-heading text-sm font-bold text-white">Panel Admin</span>
+            </>
+          )}
         </Link>
         <button
           type="button"
@@ -128,25 +140,23 @@ export function AdminSidebar({
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
         <div className="bg-brand-deep px-5 py-5 text-white">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1 text-brand-deep">
-              {siteSettings?.logoUrl ? (
-                <img
-                  src={siteSettings.logoUrl}
-                  alt={siteSettings.siteName}
-                  className="h-full w-full object-contain"
-                />
-              ) : (
+          <Link
+            href="/admin"
+            className="flex h-11 w-full items-center justify-center overflow-hidden rounded-xl bg-white px-3 py-1.5 shadow-sm"
+          >
+            {siteSettings?.logoUrl ? (
+              <img
+                src={siteSettings.logoUrl}
+                alt="Logo Portal"
+                className="h-full w-auto max-w-full object-contain"
+              />
+            ) : (
+              <span className="flex items-center gap-2 text-brand-deep">
                 <BookOpen className="h-5 w-5" aria-hidden="true" />
-              )}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate font-heading text-sm font-extrabold text-white">
-                {siteSettings?.siteName || "Al Farabi Admin"}
-              </p>
-              <p className="text-[11px] text-blue-100">Panel Pustakawan</p>
-            </div>
-          </div>
+                <span className="font-heading text-sm font-extrabold">Panel Pustakawan</span>
+              </span>
+            )}
+          </Link>
           <div className="mt-4 rounded-xl bg-white/12 px-3 py-2 text-xs">
             <p className="truncate font-semibold text-white">{user.fullName}</p>
             <p className="font-mono text-[11px] text-blue-100">

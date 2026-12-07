@@ -84,4 +84,5 @@ Aplikasi ini menyatukan katalog perpustakaan terbuka, repositori buku digital, l
   - v1.1.0: Integrasi login mahasiswa berbasis NIM (`12345678`), minimisasi data (hanya `nim`, `pass`, `prodi`, `semester` untuk 490 data bersih), modal & guard wajib ganti kata sandi, tampilan Prodi/Semester di Dasbor & Admin, serta fitur Admin Reset Sandi ke default.
   - v1.1.1: Perbaikan hotfix login produksi (`AUTH_SECRET` dengan fallback `SESSION_SECRET` di `src/lib/auth.ts` & `src/middleware.ts`, cache `Pool` Neon aktif di produksi, serta `try/catch` pada `loginAction` & `signupAction`).
   - v1.2.0: Penambahan modul Repositori Karya Ilmiah Mahasiswa + moderasi/edit Admin (`/karya`, `/karya/[id]`, `/dashboard#karya-saya`, `/admin/works`), integrasi Vercel Blob (`/api/blob/upload`, `BlobUploadField`) untuk cover katalog, e-book, banner, agenda, berita, PDF karya, logo web, dan favicon, serta menu Pengaturan Situs (`/admin/settings`) dengan branding & favicon dinamis.
+  - v1.2.1: Perapian Navbar satu baris (`whitespace-nowrap`), slot logo khusus gambar (tanpa teks samping) di Navbar & Sidebar Admin, serta penyederhanaan `/admin/settings` khusus unggah Logo Web & Favicon.
 

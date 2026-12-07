@@ -78,36 +78,29 @@ export function Navbar({
       <header className="sticky top-0 z-40 px-3 pt-3 sm:px-6 lg:px-8">
         <nav
           aria-label="Navigasi utama"
-          className="mx-auto flex max-w-7xl items-center justify-between gap-3 rounded-2xl bg-brand-deep px-4 py-3 text-white shadow-floating sm:px-5"
+          className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 rounded-2xl bg-brand-deep px-3.5 py-2.5 text-white shadow-floating sm:px-5"
         >
-          {/* Brand */}
+          {/* Brand Image-Only Logo Slot */}
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            aria-label={siteSettings?.siteName || "Al Farabi Open Library"}
+            className="flex h-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white px-2.5 py-1 shadow-sm transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:h-11"
           >
-            <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-white p-1 text-brand-deep shadow-sm">
-              {siteSettings?.logoUrl ? (
-                <img
-                  src={siteSettings.logoUrl}
-                  alt={siteSettings.siteName}
-                  className="h-full w-full object-contain"
-                />
-              ) : (
+            {siteSettings?.logoUrl ? (
+              <img
+                src={siteSettings.logoUrl}
+                alt={siteSettings.siteName || "Al Farabi Open Library"}
+                className="h-full w-auto max-w-[160px] object-contain sm:max-w-[195px]"
+              />
+            ) : (
+              <span className="flex h-7 w-7 items-center justify-center text-brand-deep">
                 <BookOpen className="h-5 w-5" aria-hidden="true" />
-              )}
-            </span>
-            <div className="leading-tight">
-              <span className="block max-w-[140px] truncate font-heading text-sm font-extrabold tracking-tight text-white sm:max-w-[190px] sm:text-base">
-                {siteSettings?.siteName || "Al Farabi"}
               </span>
-              <span className="block max-w-[140px] truncate text-[11px] font-medium text-blue-100 sm:max-w-[190px]">
-                {siteSettings?.siteTagline || "Open Library"}
-              </span>
-            </div>
+            )}
           </Link>
 
-          {/* Center nav links */}
-          <div className="hidden items-center gap-1 lg:flex">
+          {/* Center nav links - single line, no wrap */}
+          <div className="hidden min-w-0 items-center gap-0.5 lg:flex xl:gap-1">
             {NAV_LINKS.map((item) => {
               const active =
                 item.href === "/"
@@ -117,7 +110,7 @@ export function Navbar({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`rounded-xl px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                  className={`whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white xl:px-3 xl:text-sm ${
                     active
                       ? "bg-white/20 font-semibold text-white"
                       : "text-blue-50 hover:bg-white/10 hover:text-white"
@@ -130,26 +123,26 @@ export function Navbar({
           </div>
 
           {/* Right auth actions */}
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden shrink-0 items-center gap-1.5 md:flex xl:gap-2">
             {user ? (
               <>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white">
-                  <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="max-w-[140px] truncate">{user.fullName}</span>
+                <span className="hidden items-center gap-1.5 whitespace-nowrap rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white xl:inline-flex">
+                  <UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="max-w-[120px] truncate">{user.fullName}</span>
                 </span>
                 <Link
                   href="/dashboard"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white xl:px-3"
                 >
-                  <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+                  <LayoutDashboard className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   Dasbor
                 </Link>
                 {isStaffOrAdmin && (
                   <Link
                     href="/admin"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400/20 px-3 py-2 text-xs font-semibold text-amber-100 ring-1 ring-amber-300/40 transition-colors hover:bg-amber-400/30"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-amber-400/20 px-2.5 py-2 text-xs font-semibold text-amber-100 ring-1 ring-amber-300/40 transition-colors hover:bg-amber-400/30 xl:px-3"
                   >
-                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     Admin
                   </Link>
                 )}
@@ -157,9 +150,9 @@ export function Navbar({
                   type="button"
                   disabled={loggingOut}
                   onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-brand-deep transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-xs font-bold text-brand-deep transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60 xl:px-3.5"
                 >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   {loggingOut ? "Keluar..." : "Keluar"}
                 </button>
               </>
@@ -171,7 +164,7 @@ export function Navbar({
                     setAuthMode("login");
                     setAuthModalOpen(true);
                   }}
-                  className="rounded-xl px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   Masuk
                 </button>
@@ -181,7 +174,7 @@ export function Navbar({
                     setAuthMode("signup");
                     setAuthModalOpen(true);
                   }}
-                  className="rounded-full bg-white px-4 py-2 text-sm font-bold text-brand-deep shadow-sm transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="whitespace-nowrap rounded-full bg-white px-4 py-2 text-sm font-bold text-brand-deep shadow-sm transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   Daftar
                 </button>

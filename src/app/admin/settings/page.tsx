@@ -25,7 +25,7 @@ export default async function AdminSiteSettingsPage() {
           Pengaturan Situs &amp; Branding
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Unggah logo web, logo tab browser (favicon), dan perbarui identitas portal secara langsung melalui Vercel Blob.
+          Unggah gambar logo web (untuk Navbar &amp; Sidebar Admin) dan logo tab browser (favicon) secara langsung melalui Vercel Blob.
         </p>
       </div>
 
