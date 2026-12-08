@@ -319,6 +319,7 @@ export const eResources = pgTable(
     category: text("category").notNull(),
     description: text("description").notNull().default(""),
     logoText: text("logo_text").notNull(),
+    logoUrl: text("logo_url"),
     url: text("url").notNull(),
     isActive: boolean("is_active").notNull().default(true),
     displayOrder: integer("display_order").notNull().default(0),
@@ -480,6 +481,25 @@ export const siteSettings = pgTable("site_settings", {
     ),
   logoUrl: text("logo_url"),
   faviconUrl: text("favicon_url"),
+  footerTagline: text("footer_tagline")
+    .notNull()
+    .default("Perpustakaan Terbuka & Repositori Pengetahuan Digital"),
+  footerDescription: text("footer_description")
+    .notNull()
+    .default(
+      "Menyediakan akses koleksi tercetak, buku elektronik, jurnal terbuka, serta ruang baca dan diskusi bagi mahasiswa, peneliti, dan masyarakat umum."
+    ),
+  footerAddress: text("footer_address")
+    .notNull()
+    .default("Jl. Cendekia No. 42, Gedung Perpustakaan Pusat, Jakarta"),
+  footerEmail: text("footer_email").notNull().default("layanan@alfarabi.lib"),
+  footerPhone: text("footer_phone").notNull().default("(021) 5082-4190"),
+  footerCopyright: text("footer_copyright")
+    .notNull()
+    .default("Al Farabi Open Library. Seluruh hak cipta dilindungi."),
+  footerNote: text("footer_note")
+    .notNull()
+    .default("Open Library & Digital Repository Portal"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });

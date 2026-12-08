@@ -565,9 +565,22 @@ export default async function HomePage() {
                 rel="noopener noreferrer"
                 className="group flex items-start gap-3 rounded-xl border border-slate-200 bg-canvas/70 p-3.5 transition-colors hover:border-brand hover:bg-brand-soft/40"
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-deep font-mono text-xs font-extrabold text-white">
-                  {res.logoText}
-                </span>
+                {res.logoUrl ? (
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5">
+                    <Image
+                      src={res.logoUrl}
+                      alt={`Logo ${res.name}`}
+                      width={40}
+                      height={40}
+                      unoptimized={!isOptimizableBlobUrl(res.logoUrl)}
+                      className="h-full w-full object-contain"
+                    />
+                  </span>
+                ) : (
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-deep font-mono text-xs font-extrabold text-white">
+                    {res.logoText}
+                  </span>
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
                     <h3 className="truncate font-heading text-sm font-bold text-slate-900 group-hover:text-brand-deep">

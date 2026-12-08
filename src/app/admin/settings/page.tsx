@@ -22,10 +22,11 @@ export default async function AdminSiteSettingsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-slate-900">
-          Pengaturan Situs &amp; Branding
+          Pengaturan Situs, Branding &amp; Footer
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Unggah gambar logo web (untuk Navbar &amp; Sidebar Admin) dan logo tab browser (favicon) secara langsung melalui Vercel Blob.
+          Kelola logo web, favicon tab browser, serta alamat, kontak, deskripsi, dan hak cipta yang
+          tampil di bagian footer portal.
         </p>
       </div>
 

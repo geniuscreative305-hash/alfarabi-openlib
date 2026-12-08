@@ -8,6 +8,7 @@ export type BlobUploadScope =
   | "cms-banner"
   | "cms-event"
   | "cms-news"
+  | "cms-eresource"
   | "site-logo"
   | "site-favicon";
 
@@ -94,6 +95,15 @@ export const BLOB_UPLOAD_SCOPES: Record<BlobUploadScope, BlobScopeConfig> = {
     acceptAttr: "image/jpeg,image/png,image/webp",
     maxBytes: 5 * 1024 * 1024,
     maxLabel: "5 MB",
+    kind: "image",
+  },
+  "cms-eresource": {
+    prefix: "cms/eresources/",
+    allowedRoles: ["STAFF", "ADMIN"],
+    allowedContentTypes: LOGO_MIME_TYPES,
+    acceptAttr: "image/png,image/jpeg,image/webp,image/svg+xml",
+    maxBytes: 2 * 1024 * 1024,
+    maxLabel: "2 MB",
     kind: "image",
   },
   "site-logo": {

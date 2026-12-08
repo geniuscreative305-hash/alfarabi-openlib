@@ -16,7 +16,7 @@ export default async function PublicLayout({ children }: { children: React.React
       <main className="mx-auto w-full max-w-7xl flex-1 px-3 pt-3 sm:px-6 sm:pt-5 lg:px-8 lg:pt-6">
         {children}
       </main>
-      <Footer />
+      <Footer siteSettings={siteSettings} />
       <FloatingHelpers />
     </div>
   );

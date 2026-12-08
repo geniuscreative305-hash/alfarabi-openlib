@@ -219,6 +219,7 @@ export const eResourceSchema = z.object({
   category: z.string().trim().min(2, "Kategori wajib diisi.").max(80),
   description: z.string().trim().max(300).default(""),
   logoText: z.string().trim().min(2, "Inisial logo 2-6 huruf.").max(6),
+  logoUrl: optionalHttpsSchema,
   url: z
     .string()
     .trim()
@@ -337,7 +338,20 @@ export const moderateWorkSchema = z
   );
 
 export const siteSettingsSchema = z.object({
+  siteName: z.string().trim().min(2, "Nama situs minimal 2 karakter.").max(120),
   logoUrl: optionalHttpsSchema,
   faviconUrl: optionalHttpsSchema,
+  footerTagline: z.string().trim().max(160).default(""),
+  footerDescription: z.string().trim().max(600).default(""),
+  footerAddress: z.string().trim().max(260).default(""),
+  footerEmail: z
+    .string()
+    .trim()
+    .max(120)
+    .refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "Format email footer tidak valid.")
+    .default(""),
+  footerPhone: z.string().trim().max(80).default(""),
+  footerCopyright: z.string().trim().max(180).default(""),
+  footerNote: z.string().trim().max(120).default(""),
 });
 

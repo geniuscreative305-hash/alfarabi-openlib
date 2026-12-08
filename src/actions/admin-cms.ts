@@ -11,6 +11,7 @@ import {
   operationalHours,
 } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
+import { deleteBlobIfManaged } from "@/lib/blob-server";
 import { CACHE_TAGS } from "@/lib/queries";
 import {
   getClientIp,
@@ -51,7 +52,15 @@ export async function saveBannerAction(input: Record<string, unknown>): Promise<
 
     let targetId = "";
     if (d.id) {
+      const [prev] = await db
+        .select({ imageUrl: banners.imageUrl })
+        .from(banners)
+        .where(eq(banners.id, d.id))
+        .limit(1);
       await db.update(banners).set(payload).where(eq(banners.id, d.id));
+      if (prev?.imageUrl && prev.imageUrl !== payload.imageUrl) {
+        await deleteBlobIfManaged(prev.imageUrl);
+      }
       targetId = String(d.id);
     } else {
       const [inserted] = await db.insert(banners).values(payload).returning({ id: banners.id });
@@ -79,7 +88,15 @@ export async function saveBannerAction(input: Record<string, unknown>): Promise<
 export async function deleteBannerAction(id: number): Promise<ActionResult> {
   try {
     const session = await requireRole(["ADMIN", "STAFF"]);
+    const [prev] = await db
+      .select({ imageUrl: banners.imageUrl })
+      .from(banners)
+      .where(eq(banners.id, id))
+      .limit(1);
     await db.delete(banners).where(eq(banners.id, id));
+    if (prev?.imageUrl) {
+      await deleteBlobIfManaged(prev.imageUrl);
+    }
     await logAudit({
       actorId: session.user.id,
       action: "CMS_BANNER_DELETE",
@@ -127,7 +144,15 @@ export async function saveEventAction(input: Record<string, unknown>): Promise<A
 
     let targetId = "";
     if (d.id) {
+      const [prev] = await db
+        .select({ posterUrl: events.posterUrl })
+        .from(events)
+        .where(eq(events.id, d.id))
+        .limit(1);
       await db.update(events).set(payload).where(eq(events.id, d.id));
+      if (prev?.posterUrl && prev.posterUrl !== payload.posterUrl) {
+        await deleteBlobIfManaged(prev.posterUrl);
+      }
       targetId = String(d.id);
     } else {
       const [inserted] = await db.insert(events).values(payload).returning({ id: events.id });
@@ -156,7 +181,15 @@ export async function saveEventAction(input: Record<string, unknown>): Promise<A
 export async function deleteEventAction(id: number): Promise<ActionResult> {
   try {
     const session = await requireRole(["ADMIN", "STAFF"]);
+    const [prev] = await db
+      .select({ posterUrl: events.posterUrl })
+      .from(events)
+      .where(eq(events.id, id))
+      .limit(1);
     await db.delete(events).where(eq(events.id, id));
+    if (prev?.posterUrl) {
+      await deleteBlobIfManaged(prev.posterUrl);
+    }
     await logAudit({
       actorId: session.user.id,
       action: "CMS_EVENT_DELETE",
@@ -198,7 +231,15 @@ export async function saveNewsAction(input: Record<string, unknown>): Promise<Ac
 
     let targetId = "";
     if (d.id) {
+      const [prev] = await db
+        .select({ imageUrl: news.imageUrl })
+        .from(news)
+        .where(eq(news.id, d.id))
+        .limit(1);
       await db.update(news).set(payload).where(eq(news.id, d.id));
+      if (prev?.imageUrl && prev.imageUrl !== payload.imageUrl) {
+        await deleteBlobIfManaged(prev.imageUrl);
+      }
       targetId = String(d.id);
     } else {
       const [inserted] = await db
@@ -231,7 +272,15 @@ export async function saveNewsAction(input: Record<string, unknown>): Promise<Ac
 export async function deleteNewsAction(id: number): Promise<ActionResult> {
   try {
     const session = await requireRole(["ADMIN", "STAFF"]);
+    const [prev] = await db
+      .select({ imageUrl: news.imageUrl })
+      .from(news)
+      .where(eq(news.id, id))
+      .limit(1);
     await db.delete(news).where(eq(news.id, id));
+    if (prev?.imageUrl) {
+      await deleteBlobIfManaged(prev.imageUrl);
+    }
     await logAudit({
       actorId: session.user.id,
       action: "CMS_NEWS_DELETE",
@@ -350,6 +399,7 @@ export async function saveEResourceAction(input: Record<string, unknown>): Promi
       category: d.category,
       description: d.description,
       logoText: d.logoText.toUpperCase(),
+      logoUrl: normalizeOptionalHttpsUrl(d.logoUrl),
       url: d.url,
       isActive: d.isActive,
       displayOrder: d.displayOrder,
@@ -357,7 +407,15 @@ export async function saveEResourceAction(input: Record<string, unknown>): Promi
 
     let targetId = "";
     if (d.id) {
+      const [prev] = await db
+        .select({ logoUrl: eResources.logoUrl })
+        .from(eResources)
+        .where(eq(eResources.id, d.id))
+        .limit(1);
       await db.update(eResources).set(payload).where(eq(eResources.id, d.id));
+      if (prev?.logoUrl && prev.logoUrl !== payload.logoUrl) {
+        await deleteBlobIfManaged(prev.logoUrl);
+      }
       targetId = String(d.id);
     } else {
       const [inserted] = await db
@@ -391,7 +449,15 @@ export async function saveEResourceAction(input: Record<string, unknown>): Promi
 export async function deleteEResourceAction(id: number): Promise<ActionResult> {
   try {
     const session = await requireRole(["ADMIN", "STAFF"]);
+    const [prev] = await db
+      .select({ logoUrl: eResources.logoUrl })
+      .from(eResources)
+      .where(eq(eResources.id, id))
+      .limit(1);
     await db.delete(eResources).where(eq(eResources.id, id));
+    if (prev?.logoUrl) {
+      await deleteBlobIfManaged(prev.logoUrl);
+    }
     await logAudit({
       actorId: session.user.id,
       action: "CMS_ERESOURCE_DELETE",

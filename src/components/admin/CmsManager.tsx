@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -27,12 +27,49 @@ import type {
 } from "@/db/schema";
 import { formatDateId } from "@/lib/format";
 
+type SerializedEvent = Omit<LibraryEvent, "eventDate" | "createdAt"> & { eventDate: string };
+type SerializedNews = Omit<NewsArticle, "publishedAt"> & { publishedAt: string };
+
 interface CmsManagerProps {
   banners: Banner[];
-  events: Array<Omit<LibraryEvent, "eventDate" | "createdAt"> & { eventDate: string }>;
-  newsList: Array<Omit<NewsArticle, "publishedAt"> & { publishedAt: string }>;
+  events: SerializedEvent[];
+  newsList: SerializedNews[];
   hours: OperationalHour[];
   resources: EResource[];
+}
+
+type DeleteTarget =
+  | { type: "banner"; id: number; label: string }
+  | { type: "event"; id: number; label: string }
+  | { type: "news"; id: number; label: string }
+  | { type: "hour"; id: number; label: string }
+  | { type: "resource"; id: number; label: string };
+
+function toJakartaDateTimeLocal(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "2026-12-28T10:00";
+  const parts = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
+function slugifyText(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]+/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 100);
 }
 
 export function CmsManager({ banners, events, newsList, hours, resources }: CmsManagerProps) {
@@ -40,14 +77,19 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
   const { notify } = useToast();
   const [tab, setTab] = useState<"banners" | "events" | "news" | "hours" | "resources">("banners");
   const [busy, setBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
 
-  // Banner form
+  // Banner form (create + edit)
+  const [editingBannerId, setEditingBannerId] = useState<number | null>(null);
   const [bTitle, setBTitle] = useState("");
   const [bSubtitle, setBSubtitle] = useState("");
   const [bLinkUrl, setBLinkUrl] = useState("/catalog");
   const [bImageUrl, setBImageUrl] = useState("");
+  const [bOrder, setBOrder] = useState<number>(banners.length + 1);
+  const [bActive, setBActive] = useState(true);
 
-  // Event form
+  // Event form (create + edit)
+  const [editingEventId, setEditingEventId] = useState<number | null>(null);
   const [evTitle, setEvTitle] = useState("");
   const [evSlug, setEvSlug] = useState("");
   const [evDate, setEvDate] = useState("2026-12-28T10:00");
@@ -57,30 +99,126 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
   const [evRegUrl, setEvRegUrl] = useState("");
   const [evPosterUrl, setEvPosterUrl] = useState("");
 
-  // News form
+  // News form (create + edit)
+  const [editingNewsId, setEditingNewsId] = useState<number | null>(null);
   const [nTitle, setNTitle] = useState("");
   const [nSlug, setNSlug] = useState("");
   const [nExcerpt, setNExcerpt] = useState("");
   const [nContent, setNContent] = useState("");
   const [nImageUrl, setNImageUrl] = useState("");
+  const [nPublished, setNPublished] = useState(true);
 
-  // E-Resource form
-  const [rName, setRName] = useState("");
-  const [rCategory, setRCategory] = useState("");
-  const [rLogoText, setRLogoText] = useState("");
-  const [rUrl, setRUrl] = useState("");
-  const [rDesc, setRDesc] = useState("");
-
-  // Operational hour create form & delete confirm
+  // Operational hour create form
   const [hZoneName, setHZoneName] = useState("");
   const [hLocation, setHLocation] = useState("");
   const [hDayType, setHDayType] = useState("Senin - Jumat");
   const [hOpenTime, setHOpenTime] = useState("08:00");
   const [hCloseTime, setHCloseTime] = useState("16:00");
   const [hOverride, setHOverride] = useState<"auto" | "open" | "closed">("auto");
-  const [deleteHourTarget, setDeleteHourTarget] = useState<OperationalHour | null>(null);
 
-  async function runAction(fn: () => Promise<{ ok: boolean; message: string }>, onOk?: () => void) {
+  // E-Resource form (create + edit)
+  const [editingResourceId, setEditingResourceId] = useState<number | null>(null);
+  const [rName, setRName] = useState("");
+  const [rCategory, setRCategory] = useState("");
+  const [rLogoText, setRLogoText] = useState("");
+  const [rLogoUrl, setRLogoUrl] = useState("");
+  const [rUrl, setRUrl] = useState("");
+  const [rDesc, setRDesc] = useState("");
+  const [rOrder, setROrder] = useState<number>(resources.length + 1);
+  const [rActive, setRActive] = useState(true);
+
+  function resetBannerForm() {
+    setEditingBannerId(null);
+    setBTitle("");
+    setBSubtitle("");
+    setBLinkUrl("/catalog");
+    setBImageUrl("");
+    setBOrder(banners.length + 1);
+    setBActive(true);
+  }
+
+  function startEditBanner(b: Banner) {
+    setEditingBannerId(b.id);
+    setBTitle(b.title);
+    setBSubtitle(b.subtitle);
+    setBLinkUrl(b.linkUrl ?? "");
+    setBImageUrl(b.imageUrl ?? "");
+    setBOrder(b.displayOrder);
+    setBActive(b.isActive);
+  }
+
+  function resetEventForm() {
+    setEditingEventId(null);
+    setEvTitle("");
+    setEvSlug("");
+    setEvDate("2026-12-28T10:00");
+    setEvLocation("");
+    setEvDesc("");
+    setEvStatus("OPEN");
+    setEvRegUrl("");
+    setEvPosterUrl("");
+  }
+
+  function startEditEvent(ev: SerializedEvent) {
+    setEditingEventId(ev.id);
+    setEvTitle(ev.title);
+    setEvSlug(ev.slug);
+    setEvDate(toJakartaDateTimeLocal(ev.eventDate));
+    setEvLocation(ev.location);
+    setEvDesc(ev.description);
+    setEvStatus(ev.status);
+    setEvRegUrl(ev.registrationUrl ?? "");
+    setEvPosterUrl(ev.posterUrl ?? "");
+  }
+
+  function resetNewsForm() {
+    setEditingNewsId(null);
+    setNTitle("");
+    setNSlug("");
+    setNExcerpt("");
+    setNContent("");
+    setNImageUrl("");
+    setNPublished(true);
+  }
+
+  function startEditNews(item: SerializedNews) {
+    setEditingNewsId(item.id);
+    setNTitle(item.title);
+    setNSlug(item.slug);
+    setNExcerpt(item.excerpt);
+    setNContent(item.content);
+    setNImageUrl(item.imageUrl ?? "");
+    setNPublished(item.isPublished);
+  }
+
+  function resetResourceForm() {
+    setEditingResourceId(null);
+    setRName("");
+    setRCategory("");
+    setRLogoText("");
+    setRLogoUrl("");
+    setRUrl("");
+    setRDesc("");
+    setROrder(resources.length + 1);
+    setRActive(true);
+  }
+
+  function startEditResource(r: EResource) {
+    setEditingResourceId(r.id);
+    setRName(r.name);
+    setRCategory(r.category);
+    setRLogoText(r.logoText);
+    setRLogoUrl(r.logoUrl ?? "");
+    setRUrl(r.url);
+    setRDesc(r.description);
+    setROrder(r.displayOrder);
+    setRActive(r.isActive);
+  }
+
+  async function runAction(
+    fn: () => Promise<{ ok: boolean; message: string }>,
+    onOk?: () => void
+  ) {
     setBusy(true);
     try {
       const res = await fn();
@@ -96,6 +234,64 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
     }
   }
 
+  function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    const current = deleteTarget;
+    if (current.type === "banner") {
+      void runAction(
+        () => deleteBannerAction(current.id),
+        () => {
+          if (editingBannerId === current.id) resetBannerForm();
+          setDeleteTarget(null);
+        }
+      );
+    } else if (current.type === "event") {
+      void runAction(
+        () => deleteEventAction(current.id),
+        () => {
+          if (editingEventId === current.id) resetEventForm();
+          setDeleteTarget(null);
+        }
+      );
+    } else if (current.type === "news") {
+      void runAction(
+        () => deleteNewsAction(current.id),
+        () => {
+          if (editingNewsId === current.id) resetNewsForm();
+          setDeleteTarget(null);
+        }
+      );
+    } else if (current.type === "hour") {
+      void runAction(
+        () => deleteOperationalHourAction(current.id),
+        () => setDeleteTarget(null)
+      );
+    } else if (current.type === "resource") {
+      void runAction(
+        () => deleteEResourceAction(current.id),
+        () => {
+          if (editingResourceId === current.id) resetResourceForm();
+          setDeleteTarget(null);
+        }
+      );
+    }
+  }
+
+  const deleteModalCopy: Record<
+    DeleteTarget["type"],
+    { title: string; confirmLabel: string; noun: string }
+  > = {
+    banner: { title: "Hapus Banner", confirmLabel: "Hapus Banner", noun: "banner" },
+    event: { title: "Hapus Agenda / Event", confirmLabel: "Hapus Event", noun: "agenda" },
+    news: { title: "Hapus Artikel Berita", confirmLabel: "Hapus Berita", noun: "artikel berita" },
+    hour: {
+      title: "Hapus Zona Layanan",
+      confirmLabel: "Hapus Layanan",
+      noun: "zona layanan operasional",
+    },
+    resource: { title: "Hapus E-Resource", confirmLabel: "Hapus E-Resource", noun: "E-Resource" },
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2">
@@ -110,7 +306,7 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
             key={item.key}
             type="button"
             onClick={() => setTab(item.key)}
-            className={`rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+            className={`min-h-[40px] rounded-xl px-4 py-2 text-xs font-semibold transition-colors touch-manipulation ${
               tab === item.key
                 ? "bg-brand-deep text-white"
                 : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -130,82 +326,200 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
               void runAction(
                 () =>
                   saveBannerAction({
+                    ...(editingBannerId ? { id: editingBannerId } : {}),
                     title: bTitle,
                     subtitle: bSubtitle,
-                    linkUrl: bLinkUrl,
+                    linkUrl: bLinkUrl || null,
                     imageUrl: bImageUrl || null,
-                    displayOrder: banners.length + 1,
-                    isActive: true,
+                    displayOrder: bOrder,
+                    isActive: bActive,
                   }),
-                () => {
-                  setBTitle("");
-                  setBSubtitle("");
-                  setBImageUrl("");
-                }
+                () => resetBannerForm()
               );
             }}
-            className="af-card p-5 space-y-3 lg:col-span-5"
+            className="af-card space-y-3 p-5 lg:col-span-5"
           >
-            <h2 className="font-heading text-base font-bold text-slate-900">Tambah Banner Baru</h2>
-            <input
-              type="text"
-              required
-              value={bTitle}
-              onChange={(e) => setBTitle(e.target.value)}
-              placeholder="Judul pengumuman"
-              className="af-input"
-            />
-            <textarea
-              rows={2}
-              value={bSubtitle}
-              onChange={(e) => setBSubtitle(e.target.value)}
-              placeholder="Subjudul / keterangan ringkas"
-              className="af-input"
-            />
-            <input
-              type="text"
-              value={bLinkUrl}
-              onChange={(e) => setBLinkUrl(e.target.value)}
-              placeholder="Tautan (/catalog atau https://...)"
-              className="af-input"
-            />
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-heading text-base font-bold text-slate-900">
+                {editingBannerId ? "Edit Banner" : "Tambah Banner Baru"}
+              </h2>
+              {editingBannerId && (
+                <button
+                  type="button"
+                  onClick={resetBannerForm}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Batal
+                </button>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Judul Pengumuman <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={bTitle}
+                onChange={(e) => setBTitle(e.target.value)}
+                placeholder="Judul pengumuman"
+                className="af-input"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Subjudul / Keterangan Ringkas
+              </label>
+              <textarea
+                rows={2}
+                value={bSubtitle}
+                onChange={(e) => setBSubtitle(e.target.value)}
+                placeholder="Subjudul / keterangan ringkas"
+                className="af-input"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Tautan Tombol
+              </label>
+              <input
+                type="text"
+                value={bLinkUrl}
+                onChange={(e) => setBLinkUrl(e.target.value)}
+                placeholder="Tautan (/catalog atau https://...)"
+                className="af-input"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Urutan Tampil
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={999}
+                  value={bOrder}
+                  onChange={(e) => setBOrder(Number(e.target.value) || 0)}
+                  className="af-input font-mono"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Status</label>
+                <select
+                  value={bActive ? "active" : "inactive"}
+                  onChange={(e) => setBActive(e.target.value === "active")}
+                  className="af-input"
+                >
+                  <option value="active">Aktif</option>
+                  <option value="inactive">Nonaktif</option>
+                </select>
+              </div>
+            </div>
+
             <BlobUploadField
               scope="cms-banner"
-              label="Gambar Banner (Opsional)"
-              helperText="Unggah gambar banner ke Vercel Blob (maks. 5 MB)"
+              label="Gambar Background Banner (Opsional)"
+              helperText="Disarankan rasio melebar 16:5 atau 21:6 (PNG/JPG/WebP, maks. 5 MB)"
               value={bImageUrl}
               onChange={setBImageUrl}
             />
+
             <button type="submit" disabled={busy} className="af-btn-primary w-full">
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Simpan Banner
+              {editingBannerId ? (
+                <>
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                  Simpan Perubahan Banner
+                </>
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Simpan Banner
+                </>
+              )}
             </button>
           </form>
 
           <div className="space-y-2.5 lg:col-span-7">
-            {banners.map((b) => (
-              <div
-                key={b.id}
-                className="af-card flex items-start justify-between gap-3 p-4"
-              >
-                <div>
-                  <p className="font-heading text-sm font-bold text-slate-900">{b.title}</p>
-                  <p className="mt-1 text-xs text-slate-600">{b.subtitle}</p>
-                  <p className="mt-1 font-mono text-[11px] text-slate-400">
-                    Link: {b.linkUrl ?? "-"} &middot; Status: {b.isActive ? "Aktif" : "Nonaktif"}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction(() => deleteBannerAction(b.id))}
-                  aria-label={`Hapus banner ${b.title}`}
-                  className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
+            {banners.length === 0 ? (
+              <div className="af-card p-6 text-center text-xs text-slate-500">
+                Belum ada banner terdaftar. Tambahkan banner baru melalui formulir di samping.
               </div>
-            ))}
+            ) : (
+              banners.map((b) => (
+                <div
+                  key={b.id}
+                  className={`af-card flex items-start justify-between gap-3 p-4 transition-all ${
+                    editingBannerId === b.id ? "ring-2 ring-brand-deep" : ""
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    {b.imageUrl && (
+                      <div className="h-14 w-24 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                        <img
+                          src={b.imageUrl}
+                          alt={b.title}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">
+                          #{b.displayOrder}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            b.isActive
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {b.isActive ? "Aktif" : "Nonaktif"}
+                        </span>
+                      </div>
+                      <p className="mt-1 font-heading text-sm font-bold text-slate-900">
+                        {b.title}
+                      </p>
+                      {b.subtitle && (
+                        <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{b.subtitle}</p>
+                      )}
+                      <p className="mt-1 truncate font-mono text-[11px] text-slate-400">
+                        Link: {b.linkUrl ?? "-"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => startEditBanner(b)}
+                      aria-label={`Edit banner ${b.title}`}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:border-brand hover:bg-brand-soft/40 hover:text-brand-deep"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        setDeleteTarget({ type: "banner", id: b.id, label: b.title })
+                      }
+                      aria-label={`Hapus banner ${b.title}`}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}
@@ -219,6 +533,7 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
               void runAction(
                 () =>
                   saveEventAction({
+                    ...(editingEventId ? { id: editingEventId } : {}),
                     title: evTitle,
                     slug: evSlug,
                     eventDate: evDate,
@@ -228,124 +543,222 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
                     registrationUrl: evRegUrl || null,
                     posterUrl: evPosterUrl || null,
                   }),
-                () => {
-                  setEvTitle("");
-                  setEvSlug("");
-                  setEvLocation("");
-                  setEvDesc("");
-                  setEvRegUrl("");
-                  setEvPosterUrl("");
-                }
+                () => resetEventForm()
               );
             }}
-            className="af-card p-5 space-y-3 lg:col-span-5"
+            className="af-card space-y-3 p-5 lg:col-span-5"
           >
-            <h2 className="font-heading text-base font-bold text-slate-900">Tambah Agenda / Event</h2>
-            <input
-              type="text"
-              required
-              value={evTitle}
-              onChange={(e) => setEvTitle(e.target.value)}
-              placeholder="Judul acara"
-              className="af-input"
-            />
-            <input
-              type="text"
-              required
-              value={evSlug}
-              onChange={(e) => setEvSlug(e.target.value)}
-              placeholder="slug-acara-2026"
-              className="af-input font-mono"
-            />
-            <div className="grid grid-cols-2 gap-2.5">
-              <input
-                type="datetime-local"
-                required
-                value={evDate}
-                onChange={(e) => setEvDate(e.target.value)}
-                className="af-input text-xs"
-              />
-              <select
-                value={evStatus}
-                onChange={(e) => setEvStatus(e.target.value as "OPEN" | "CLOSED")}
-                className="af-input"
-              >
-                <option value="OPEN">OPEN</option>
-                <option value="CLOSED">CLOSED</option>
-              </select>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-heading text-base font-bold text-slate-900">
+                {editingEventId ? "Edit Agenda / Event" : "Tambah Agenda / Event"}
+              </h2>
+              {editingEventId && (
+                <button
+                  type="button"
+                  onClick={resetEventForm}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Batal
+                </button>
+              )}
             </div>
-            <input
-              type="text"
-              required
-              value={evLocation}
-              onChange={(e) => setEvLocation(e.target.value)}
-              placeholder="Lokasi kegiatan"
-              className="af-input"
-            />
-            <input
-              type="url"
-              value={evRegUrl}
-              onChange={(e) => setEvRegUrl(e.target.value)}
-              placeholder="URL Pendaftaran https:// (opsional)"
-              className="af-input"
-            />
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Judul Acara <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={evTitle}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setEvTitle(val);
+                  if (!editingEventId && (!evSlug || evSlug === slugifyText(evTitle))) {
+                    setEvSlug(slugifyText(val));
+                  }
+                }}
+                placeholder="Judul acara"
+                className="af-input"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Slug URL <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={evSlug}
+                onChange={(e) => setEvSlug(e.target.value)}
+                placeholder="slug-acara-2026"
+                className="af-input font-mono"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Tanggal &amp; Jam
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={evDate}
+                  onChange={(e) => setEvDate(e.target.value)}
+                  className="af-input text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Status</label>
+                <select
+                  value={evStatus}
+                  onChange={(e) => setEvStatus(e.target.value as "OPEN" | "CLOSED")}
+                  className="af-input"
+                >
+                  <option value="OPEN">OPEN</option>
+                  <option value="CLOSED">CLOSED</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Lokasi Kegiatan <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={evLocation}
+                onChange={(e) => setEvLocation(e.target.value)}
+                placeholder="Lokasi kegiatan"
+                className="af-input"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                URL Pendaftaran (Opsional)
+              </label>
+              <input
+                type="url"
+                value={evRegUrl}
+                onChange={(e) => setEvRegUrl(e.target.value)}
+                placeholder="https://..."
+                className="af-input"
+              />
+            </div>
+
             <BlobUploadField
               scope="cms-event"
               label="Poster Agenda / Event (Opsional)"
-              helperText="Unggah poster kegiatan ke Vercel Blob (maks. 5 MB)"
+              helperText="Unggah poster kegiatan PNG/JPG/WebP ke Vercel Blob (maks. 5 MB)"
               value={evPosterUrl}
               onChange={setEvPosterUrl}
             />
-            <textarea
-              rows={3}
-              required
-              minLength={10}
-              value={evDesc}
-              onChange={(e) => setEvDesc(e.target.value)}
-              placeholder="Deskripsi singkat kegiatan"
-              className="af-input"
-            />
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Deskripsi Kegiatan <span className="text-rose-600">*</span>
+              </label>
+              <textarea
+                rows={3}
+                required
+                minLength={10}
+                value={evDesc}
+                onChange={(e) => setEvDesc(e.target.value)}
+                placeholder="Deskripsi singkat kegiatan"
+                className="af-input"
+              />
+            </div>
+
             <button type="submit" disabled={busy} className="af-btn-primary w-full">
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Terbitkan Event
+              {editingEventId ? (
+                <>
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                  Simpan Perubahan Event
+                </>
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Terbitkan Event
+                </>
+              )}
             </button>
           </form>
 
           <div className="space-y-2.5 lg:col-span-7">
-            {events.map((ev) => (
-              <div
-                key={ev.id}
-                className="af-card flex items-start justify-between gap-3 p-4"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                        ev.status === "OPEN"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-rose-50 text-rose-700"
-                      }`}
-                    >
-                      {ev.status}
-                    </span>
-                    <span className="font-mono text-xs text-slate-500">
-                      {formatDateId(ev.eventDate)}
-                    </span>
-                  </div>
-                  <p className="mt-1 font-heading text-sm font-bold text-slate-900">{ev.title}</p>
-                  <p className="text-xs text-slate-500">{ev.location}</p>
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction(() => deleteEventAction(ev.id))}
-                  aria-label={`Hapus event ${ev.title}`}
-                  className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
+            {events.length === 0 ? (
+              <div className="af-card p-6 text-center text-xs text-slate-500">
+                Belum ada agenda atau event. Tambahkan acara baru melalui formulir di samping.
               </div>
-            ))}
+            ) : (
+              events.map((ev) => (
+                <div
+                  key={ev.id}
+                  className={`af-card flex items-start justify-between gap-3 p-4 transition-all ${
+                    editingEventId === ev.id ? "ring-2 ring-brand-deep" : ""
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    {ev.posterUrl && (
+                      <div className="h-14 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                        <img
+                          src={ev.posterUrl}
+                          alt={ev.title}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                            ev.status === "OPEN"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-rose-50 text-rose-700"
+                          }`}
+                        >
+                          {ev.status}
+                        </span>
+                        <span className="font-mono text-xs text-slate-500">
+                          {formatDateId(ev.eventDate)}
+                        </span>
+                      </div>
+                      <p className="mt-1 font-heading text-sm font-bold text-slate-900">
+                        {ev.title}
+                      </p>
+                      <p className="text-xs text-slate-500">{ev.location}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => startEditEvent(ev)}
+                      aria-label={`Edit event ${ev.title}`}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:border-brand hover:bg-brand-soft/40 hover:text-brand-deep"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        setDeleteTarget({ type: "event", id: ev.id, label: ev.title })
+                      }
+                      aria-label={`Hapus event ${ev.title}`}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}
@@ -359,50 +772,97 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
               void runAction(
                 () =>
                   saveNewsAction({
+                    ...(editingNewsId ? { id: editingNewsId } : {}),
                     title: nTitle,
                     slug: nSlug,
                     excerpt: nExcerpt,
                     content: nContent,
                     imageUrl: nImageUrl || null,
-                    isPublished: true,
+                    isPublished: nPublished,
                   }),
-                () => {
-                  setNTitle("");
-                  setNSlug("");
-                  setNExcerpt("");
-                  setNContent("");
-                  setNImageUrl("");
-                }
+                () => resetNewsForm()
               );
             }}
-            className="af-card p-5 space-y-3 lg:col-span-5"
+            className="af-card space-y-3 p-5 lg:col-span-5"
           >
-            <h2 className="font-heading text-base font-bold text-slate-900">Tulis Berita Baru</h2>
-            <input
-              type="text"
-              required
-              value={nTitle}
-              onChange={(e) => setNTitle(e.target.value)}
-              placeholder="Judul berita"
-              className="af-input"
-            />
-            <input
-              type="text"
-              required
-              value={nSlug}
-              onChange={(e) => setNSlug(e.target.value)}
-              placeholder="slug-berita-terbaru"
-              className="af-input font-mono"
-            />
-            <textarea
-              rows={2}
-              required
-              minLength={10}
-              value={nExcerpt}
-              onChange={(e) => setNExcerpt(e.target.value)}
-              placeholder="Ringkasan (1-2 kalimat)"
-              className="af-input"
-            />
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-heading text-base font-bold text-slate-900">
+                {editingNewsId ? "Edit Artikel Berita" : "Tulis Berita Baru"}
+              </h2>
+              {editingNewsId && (
+                <button
+                  type="button"
+                  onClick={resetNewsForm}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Batal
+                </button>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Judul Berita <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={nTitle}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setNTitle(val);
+                  if (!editingNewsId && (!nSlug || nSlug === slugifyText(nTitle))) {
+                    setNSlug(slugifyText(val));
+                  }
+                }}
+                placeholder="Judul berita"
+                className="af-input"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Slug URL <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={nSlug}
+                  onChange={(e) => setNSlug(e.target.value)}
+                  placeholder="slug-berita-terbaru"
+                  className="af-input font-mono"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Status</label>
+                <select
+                  value={nPublished ? "published" : "draft"}
+                  onChange={(e) => setNPublished(e.target.value === "published")}
+                  className="af-input"
+                >
+                  <option value="published">Terbit</option>
+                  <option value="draft">Draft</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Ringkasan (1-2 kalimat) <span className="text-rose-600">*</span>
+              </label>
+              <textarea
+                rows={2}
+                required
+                minLength={10}
+                value={nExcerpt}
+                onChange={(e) => setNExcerpt(e.target.value)}
+                placeholder="Ringkasan (1-2 kalimat)"
+                className="af-input"
+              />
+            </div>
+
             <BlobUploadField
               scope="cms-news"
               label="Gambar Utama Berita (Opsional)"
@@ -410,46 +870,110 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
               value={nImageUrl}
               onChange={setNImageUrl}
             />
-            <textarea
-              rows={5}
-              required
-              minLength={20}
-              value={nContent}
-              onChange={(e) => setNContent(e.target.value)}
-              placeholder="Isi berita lengkap..."
-              className="af-input"
-            />
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Isi Berita Lengkap <span className="text-rose-600">*</span>
+              </label>
+              <textarea
+                rows={5}
+                required
+                minLength={20}
+                value={nContent}
+                onChange={(e) => setNContent(e.target.value)}
+                placeholder="Isi berita lengkap..."
+                className="af-input"
+              />
+            </div>
+
             <button type="submit" disabled={busy} className="af-btn-primary w-full">
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Publikasikan Berita
+              {editingNewsId ? (
+                <>
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                  Simpan Perubahan Berita
+                </>
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Publikasikan Berita
+                </>
+              )}
             </button>
           </form>
 
           <div className="space-y-2.5 lg:col-span-7">
-            {newsList.map((item) => (
-              <div
-                key={item.id}
-                className="af-card flex items-start justify-between gap-3 p-4"
-              >
-                <div>
-                  <p className="font-heading text-sm font-bold text-slate-900">{item.title}</p>
-                  <p className="mt-1 text-xs text-slate-600">{item.excerpt}</p>
-                  <p className="mt-1 font-mono text-[11px] text-slate-400">
-                    /{item.slug} &middot; {formatDateId(item.publishedAt)} &middot; {item.viewCount}{" "}
-                    dilihat
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction(() => deleteNewsAction(item.id))}
-                  aria-label={`Hapus berita ${item.title}`}
-                  className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
+            {newsList.length === 0 ? (
+              <div className="af-card p-6 text-center text-xs text-slate-500">
+                Belum ada artikel berita. Tulis berita baru melalui formulir di samping.
               </div>
-            ))}
+            ) : (
+              newsList.map((item) => (
+                <div
+                  key={item.id}
+                  className={`af-card flex items-start justify-between gap-3 p-4 transition-all ${
+                    editingNewsId === item.id ? "ring-2 ring-brand-deep" : ""
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    {item.imageUrl && (
+                      <div className="h-14 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                        <img
+                          src={item.imageUrl}
+                          alt={item.title}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            item.isPublished
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          {item.isPublished ? "Terbit" : "Draft"}
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-400">
+                          {formatDateId(item.publishedAt)}
+                        </span>
+                      </div>
+                      <p className="mt-1 font-heading text-sm font-bold text-slate-900">
+                        {item.title}
+                      </p>
+                      <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{item.excerpt}</p>
+                      <p className="mt-1 truncate font-mono text-[11px] text-slate-400">
+                        /{item.slug} &middot; {item.viewCount} dilihat
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => startEditNews(item)}
+                      aria-label={`Edit berita ${item.title}`}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:border-brand hover:bg-brand-soft/40 hover:text-brand-deep"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        setDeleteTarget({ type: "news", id: item.id, label: item.title })
+                      }
+                      aria-label={`Hapus berita ${item.title}`}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}
@@ -457,7 +981,6 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
       {/* OPERATIONAL HOURS / LAYANAN */}
       {tab === "hours" && (
         <div className="space-y-5">
-          {/* Tambah Layanan / Zona Baru */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -482,7 +1005,7 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
                 }
               );
             }}
-            className="af-card p-5 space-y-3"
+            className="af-card space-y-3 p-5"
           >
             <h2 className="font-heading text-base font-bold text-slate-900">
               Tambah Layanan / Zona Jam Operasional Baru
@@ -569,7 +1092,6 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
             </div>
           </form>
 
-          {/* Daftar Layanan (Edit Penuh + Hapus) */}
           <div className="space-y-3">
             {hours.length === 0 ? (
               <div className="af-card p-6 text-center text-xs text-slate-500">
@@ -582,7 +1104,9 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
                   zone={zone}
                   busy={busy}
                   onSave={(payload) => void runAction(() => saveOperationalHourAction(payload))}
-                  onRequestDelete={() => setDeleteHourTarget(zone)}
+                  onRequestDelete={() =>
+                    setDeleteTarget({ type: "hour", id: zone.id, label: zone.zoneName })
+                  }
                 />
               ))
             )}
@@ -599,117 +1123,249 @@ export function CmsManager({ banners, events, newsList, hours, resources }: CmsM
               void runAction(
                 () =>
                   saveEResourceAction({
+                    ...(editingResourceId ? { id: editingResourceId } : {}),
                     name: rName,
                     category: rCategory,
                     logoText: rLogoText,
+                    logoUrl: rLogoUrl || null,
                     url: rUrl,
                     description: rDesc,
-                    isActive: true,
-                    displayOrder: resources.length + 1,
+                    isActive: rActive,
+                    displayOrder: rOrder,
                   }),
-                () => {
-                  setRName("");
-                  setRCategory("");
-                  setRLogoText("");
-                  setRUrl("");
-                  setRDesc("");
-                }
+                () => resetResourceForm()
               );
             }}
-            className="af-card p-5 space-y-3 lg:col-span-5"
+            className="af-card space-y-3 p-5 lg:col-span-5"
           >
-            <h2 className="font-heading text-base font-bold text-slate-900">Tambah E-Resource</h2>
-            <input
-              type="text"
-              required
-              value={rName}
-              onChange={(e) => setRName(e.target.value)}
-              placeholder="Nama portal / basis data"
-              className="af-input"
-            />
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-heading text-base font-bold text-slate-900">
+                {editingResourceId ? "Edit E-Resource" : "Tambah E-Resource"}
+              </h2>
+              {editingResourceId && (
+                <button
+                  type="button"
+                  onClick={resetResourceForm}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Batal
+                </button>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Nama Portal / Basis Data <span className="text-rose-600">*</span>
+              </label>
               <input
                 type="text"
                 required
-                value={rCategory}
-                onChange={(e) => setRCategory(e.target.value)}
-                placeholder="Kategori (Jurnal)"
+                value={rName}
+                onChange={(e) => setRName(e.target.value)}
+                placeholder="Contoh: Scopus, Garuda Kemdikbud"
                 className="af-input"
               />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Kategori <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={rCategory}
+                  onChange={(e) => setRCategory(e.target.value)}
+                  placeholder="Jurnal Internasional"
+                  className="af-input"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Inisial Cadangan <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={6}
+                  value={rLogoText}
+                  onChange={(e) => setRLogoText(e.target.value)}
+                  placeholder="SCOPUS"
+                  className="af-input font-mono uppercase"
+                />
+              </div>
+            </div>
+
+            <BlobUploadField
+              scope="cms-eresource"
+              label="Logo Resmi Portal (Opsional - PNG/SVG/WebP)"
+              helperText="Unggah logo asli Scopus, Garuda, SINTA, DOAJ, dll. (maks. 2 MB). Jika kosong, inisial huruf dipakai."
+              value={rLogoUrl}
+              onChange={setRLogoUrl}
+            />
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Tautan Portal (https://) <span className="text-rose-600">*</span>
+              </label>
               <input
-                type="text"
+                type="url"
                 required
-                maxLength={6}
-                value={rLogoText}
-                onChange={(e) => setRLogoText(e.target.value)}
-                placeholder="Singkatan (DOAJ)"
-                className="af-input font-mono uppercase"
+                value={rUrl}
+                onChange={(e) => setRUrl(e.target.value)}
+                placeholder="https://www.scopus.com"
+                className="af-input"
               />
             </div>
-            <input
-              type="url"
-              required
-              value={rUrl}
-              onChange={(e) => setRUrl(e.target.value)}
-              placeholder="https://..."
-              className="af-input"
-            />
-            <textarea
-              rows={2}
-              value={rDesc}
-              onChange={(e) => setRDesc(e.target.value)}
-              placeholder="Deskripsi singkat"
-              className="af-input"
-            />
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Deskripsi Singkat
+              </label>
+              <textarea
+                rows={2}
+                value={rDesc}
+                onChange={(e) => setRDesc(e.target.value)}
+                placeholder="Deskripsi singkat basis data ilmiah"
+                className="af-input"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Urutan Tampil
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={999}
+                  value={rOrder}
+                  onChange={(e) => setROrder(Number(e.target.value) || 0)}
+                  className="af-input font-mono"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Status</label>
+                <select
+                  value={rActive ? "active" : "inactive"}
+                  onChange={(e) => setRActive(e.target.value === "active")}
+                  className="af-input"
+                >
+                  <option value="active">Aktif</option>
+                  <option value="inactive">Nonaktif</option>
+                </select>
+              </div>
+            </div>
+
             <button type="submit" disabled={busy} className="af-btn-primary w-full">
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Simpan E-Resource
+              {editingResourceId ? (
+                <>
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                  Simpan Perubahan E-Resource
+                </>
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Simpan E-Resource
+                </>
+              )}
             </button>
           </form>
 
           <div className="space-y-2.5 lg:col-span-7">
-            {resources.map((r) => (
-              <div
-                key={r.id}
-                className="af-card flex items-start justify-between gap-3 p-4"
-              >
-                <div>
-                  <p className="font-heading text-sm font-bold text-slate-900">
-                    [{r.logoText}] {r.name}
-                  </p>
-                  <p className="text-xs text-brand-deep font-semibold">{r.category}</p>
-                  <p className="mt-1 font-mono text-[11px] text-slate-500">{r.url}</p>
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction(() => deleteEResourceAction(r.id))}
-                  aria-label={`Hapus ${r.name}`}
-                  className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
+            {resources.length === 0 ? (
+              <div className="af-card p-6 text-center text-xs text-slate-500">
+                Belum ada E-Resource terdaftar. Tambahkan portal jurnal melalui formulir di samping.
               </div>
-            ))}
+            ) : (
+              resources.map((r) => (
+                <div
+                  key={r.id}
+                  className={`af-card flex items-start justify-between gap-3 p-4 transition-all ${
+                    editingResourceId === r.id ? "ring-2 ring-brand-deep" : ""
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    {r.logoUrl ? (
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5">
+                        <img
+                          src={r.logoUrl}
+                          alt={`Logo ${r.name}`}
+                          className="h-full w-full object-contain"
+                        />
+                      </span>
+                    ) : (
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-deep font-mono text-xs font-extrabold text-white">
+                        {r.logoText}
+                      </span>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-heading text-sm font-bold text-slate-900">{r.name}</p>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            r.isActive
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {r.isActive ? "Aktif" : "Nonaktif"}
+                        </span>
+                      </div>
+                      <p className="text-xs font-semibold text-brand-deep">{r.category}</p>
+                      <p className="mt-0.5 truncate font-mono text-[11px] text-slate-500">
+                        {r.url}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => startEditResource(r)}
+                      aria-label={`Edit ${r.name}`}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:border-brand hover:bg-brand-soft/40 hover:text-brand-deep"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        setDeleteTarget({ type: "resource", id: r.id, label: r.name })
+                      }
+                      aria-label={`Hapus ${r.name}`}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}
+
       <ConfirmModal
-        open={Boolean(deleteHourTarget)}
-        title="Hapus Zona Layanan"
-        description={`Hapus zona "${deleteHourTarget?.zoneName ?? ""}" dari daftar Jam Layanan Operasional portal?`}
-        confirmLabel="Hapus Layanan"
+        open={Boolean(deleteTarget)}
+        title={deleteTarget ? deleteModalCopy[deleteTarget.type].title : "Konfirmasi Hapus"}
+        description={
+          deleteTarget
+            ? `Hapus ${deleteModalCopy[deleteTarget.type].noun} "${deleteTarget.label}" dari portal? Tindakan ini tidak dapat dibatalkan.`
+            : ""
+        }
+        confirmLabel={deleteTarget ? deleteModalCopy[deleteTarget.type].confirmLabel : "Hapus"}
         variant="danger"
         loading={busy}
-        onCancel={() => setDeleteHourTarget(null)}
-        onConfirm={() => {
-          if (!deleteHourTarget) return;
-          const targetId = deleteHourTarget.id;
-          void runAction(
-            () => deleteOperationalHourAction(targetId),
-            () => setDeleteHourTarget(null)
-          );
-        }}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );
@@ -825,11 +1481,11 @@ function OperationalHourRowEditor({
             <option value="closed">Paksa TUTUP</option>
           </select>
         </div>
-        <div className="col-span-2 flex items-center justify-end gap-2 sm:col-span-3">
+        <div className="col-span-2 flex items-center gap-2 sm:col-span-3 sm:justify-end">
           <button
             type="submit"
             disabled={busy}
-            className="af-btn-primary flex-1 py-1.5 px-3 text-xs"
+            className="af-btn-primary flex-1 py-2 text-xs sm:flex-none"
           >
             <Save className="h-3.5 w-3.5" aria-hidden="true" />
             Simpan
@@ -838,8 +1494,8 @@ function OperationalHourRowEditor({
             type="button"
             disabled={busy}
             onClick={onRequestDelete}
-            aria-label={`Hapus ${zone.zoneName}`}
-            className="inline-flex items-center justify-center rounded-xl border border-rose-200 p-2 text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+            aria-label={`Hapus zona ${zone.zoneName}`}
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -848,4 +1504,3 @@ function OperationalHourRowEditor({
     </form>
   );
 }
-

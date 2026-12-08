@@ -51,6 +51,13 @@ export interface SiteBranding {
   siteDescription: string;
   logoUrl: string | null;
   faviconUrl: string | null;
+  footerTagline: string;
+  footerDescription: string;
+  footerAddress: string;
+  footerEmail: string;
+  footerPhone: string;
+  footerCopyright: string;
+  footerNote: string;
 }
 
 export const DEFAULT_SITE_BRANDING: SiteBranding = {
@@ -60,6 +67,14 @@ export const DEFAULT_SITE_BRANDING: SiteBranding = {
     "Katalog terbuka, repositori buku digital, layanan sirkulasi mandiri, dan reservasi ruang baca Al Farabi Open Library.",
   logoUrl: null,
   faviconUrl: null,
+  footerTagline: "Perpustakaan Terbuka & Repositori Pengetahuan Digital",
+  footerDescription:
+    "Menyediakan akses koleksi tercetak, buku elektronik, jurnal terbuka, serta ruang baca dan diskusi bagi mahasiswa, peneliti, dan masyarakat umum.",
+  footerAddress: "Jl. Cendekia No. 42, Gedung Perpustakaan Pusat, Jakarta",
+  footerEmail: "layanan@alfarabi.lib",
+  footerPhone: "(021) 5082-4190",
+  footerCopyright: "Al Farabi Open Library. Seluruh hak cipta dilindungi.",
+  footerNote: "Open Library & Digital Repository Portal",
 };
 
 const fetchSiteSettingsCached = unstable_cache(
@@ -72,6 +87,13 @@ const fetchSiteSettingsCached = unstable_cache(
           siteDescription: siteSettings.siteDescription,
           logoUrl: siteSettings.logoUrl,
           faviconUrl: siteSettings.faviconUrl,
+          footerTagline: siteSettings.footerTagline,
+          footerDescription: siteSettings.footerDescription,
+          footerAddress: siteSettings.footerAddress,
+          footerEmail: siteSettings.footerEmail,
+          footerPhone: siteSettings.footerPhone,
+          footerCopyright: siteSettings.footerCopyright,
+          footerNote: siteSettings.footerNote,
         })
         .from(siteSettings)
         .where(eq(siteSettings.id, 1))

@@ -25,6 +25,7 @@ const MAX_DIMENSION_BY_SCOPE: Partial<Record<BlobUploadScope, number>> = {
   "cms-banner": 1600,
   "cms-event": 1200,
   "cms-news": 1400,
+  "cms-eresource": 256,
   "site-logo": 640,
   "site-favicon": 192,
 };
@@ -59,7 +60,11 @@ async function compressImageToWebp(file: File, scope: BlobUploadScope): Promise<
 
     ctx.drawImage(img, 0, 0, width, height);
     const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/webp", scope === "site-logo" ? 0.9 : 0.82)
+      canvas.toBlob(
+        resolve,
+        "image/webp",
+        scope === "site-logo" || scope === "cms-eresource" ? 0.9 : 0.82
+      )
     );
 
     if (!blob || blob.size >= file.size) {
@@ -110,7 +115,9 @@ export function BlobUploadField({
       setError(
         cfg.kind === "pdf"
           ? "Format berkas harus berupa dokumen PDF (.pdf)."
-          : "Format gambar tidak didukung. Gunakan PNG, JPG, atau WebP."
+          : cfg.allowedContentTypes.includes("image/svg+xml")
+            ? "Format gambar tidak didukung. Gunakan PNG, JPG, WebP, atau SVG."
+            : "Format gambar tidak didukung. Gunakan PNG, JPG, atau WebP."
       );
       e.target.value = "";
       return;
