@@ -37,12 +37,44 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings();
+  const baseUrlRaw = process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://alfarabi-openlib.vercel.app";
+  const metadataBase = new URL(baseUrlRaw.startsWith("http") ? baseUrlRaw : `https://${baseUrlRaw}`);
+  const fullTitle = `${settings.siteName} | Portal Perpustakaan Terbuka & Repositori Digital`;
+  const ogVersion = encodeURIComponent(
+    (settings.faviconUrl || settings.logoUrl || "v1").slice(-16)
+  );
+  const ogImageUrl = `/api/og?v=${ogVersion}`;
+
   return {
+    metadataBase,
     title: {
-      default: `${settings.siteName} — Portal Perpustakaan Terbuka & Repositori Digital`,
+      default: fullTitle,
       template: `%s | ${settings.siteName}`,
     },
     description: settings.siteDescription,
+    openGraph: {
+      type: "website",
+      locale: "id_ID",
+      url: "/",
+      siteName: settings.siteName,
+      title: fullTitle,
+      description: settings.siteDescription,
+      images: [
+        {
+          url: ogImageUrl,
+          width: 512,
+          height: 512,
+          alt: settings.siteName,
+          type: "image/png",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary",
+      title: fullTitle,
+      description: settings.siteDescription,
+      images: [ogImageUrl],
+    },
     ...(settings.faviconUrl
       ? {
           icons: {
