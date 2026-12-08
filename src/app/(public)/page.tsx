@@ -165,7 +165,7 @@ export default async function HomePage() {
     getLatestCatalogBooks(10),
     getLatestEvents(8),
     getOperationalHours(),
-    getLatestNews(5),
+    getLatestNews(6),
     getActiveEResources(),
     getTodayAnalytics(),
   ]);
@@ -500,103 +500,156 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 8. Split Section: News & Info + E-Resources */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: News & Info */}
-        <div className="af-card p-5 sm:p-6 lg:col-span-6">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
-            <div>
-              <h2 className="font-heading text-lg font-extrabold text-slate-900">
-                Berita &amp; Informasi
-              </h2>
-              <p className="text-xs text-slate-500">Pembaruan layanan dan kebijakan perpustakaan</p>
-            </div>
-            <Link
-              href="/berita"
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-brand-deep hover:underline"
+      {/* 8. Berita & Informasi (Full-Width Card Grid, max 6 desktop / 4 mobile) */}
+      <section
+        aria-labelledby="news-heading"
+        className="af-card p-4 sm:p-6 md:border-0 md:bg-transparent md:p-0 md:shadow-none"
+      >
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h2
+              id="news-heading"
+              className="font-heading text-lg font-extrabold text-slate-900 sm:text-xl"
             >
-              Semua <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
+              Berita &amp; Informasi
+            </h2>
+            <p className="text-xs text-slate-500">
+              Pembaruan layanan, koleksi baru, dan kebijakan perpustakaan.
+            </p>
           </div>
+          <Link
+            href="/berita"
+            className="hidden shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-brand-deep hover:underline sm:inline-flex"
+          >
+            Lihat Semua <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
 
-          <div className="mt-3 divide-y divide-slate-100">
-            {latestNews.map((item) => (
-              <article key={item.id} className="py-3.5 first:pt-1 last:pb-0">
-                <Link href={`/berita/${item.slug}`} className="group block">
-                  <h3 className="font-heading text-sm font-bold text-slate-900 group-hover:text-brand-deep">
-                    {item.title}
-                  </h3>
-                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
-                    {item.excerpt}
-                  </p>
-                  <div className="mt-2 flex items-center gap-4 text-[11px] font-medium text-slate-400">
-                    <span className="font-mono">{formatDateId(item.publishedAt)}</span>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {latestNews.map((item, idx) => (
+            <article
+              key={item.id}
+              className={`group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition-all hover:border-brand hover:shadow-floating ${
+                idx >= 4 ? "hidden sm:flex" : ""
+              }`}
+            >
+              <Link href={`/berita/${item.slug}`} className="flex flex-1 flex-col">
+                {item.imageUrl && (
+                  <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100">
+                    <Image
+                      src={item.imageUrl}
+                      alt={item.title}
+                      fill
+                      sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 390px"
+                      quality={75}
+                      unoptimized={!isOptimizableBlobUrl(item.imageUrl)}
+                      className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-1 flex-col p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-slate-400">
+                    <span className="inline-flex items-center gap-1 font-mono text-slate-500">
+                      <CalendarDays className="h-3.5 w-3.5 text-brand-deep" aria-hidden="true" />
+                      {formatDateId(item.publishedAt)}
+                    </span>
                     <span className="inline-flex items-center gap-1 font-mono">
                       <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                       {item.viewCount.toLocaleString("id-ID")} dibaca
                     </span>
                   </div>
-                </Link>
-              </article>
-            ))}
-          </div>
+
+                  <h3 className="mt-2.5 line-clamp-2 font-heading text-sm font-bold leading-snug text-slate-900 group-hover:text-brand-deep sm:text-base">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    {item.excerpt}
+                  </p>
+
+                  <div className="mt-auto pt-4">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-brand-deep group-hover:underline">
+                      Baca selengkapnya <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            </article>
+          ))}
         </div>
 
-        {/* Right: E-Resources & Networks */}
-        <div className="af-card p-5 sm:p-6 lg:col-span-6">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
-            <div>
-              <h2 className="font-heading text-lg font-extrabold text-slate-900">
-                E-Resources &amp; Jejaring Jurnal
-              </h2>
-              <p className="text-xs text-slate-500">
-                Akses langsung basis data ilmiah dan repositori mitra
-              </p>
-            </div>
-            <Globe className="h-5 w-5 text-brand-deep" aria-hidden="true" />
-          </div>
+        <div className="mt-4 sm:hidden">
+          <Link href="/berita" className="af-btn-secondary w-full justify-center text-xs">
+            Lihat Semua Berita
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
 
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {resources.map((res) => (
-              <a
-                key={res.id}
-                href={res.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex items-start gap-3 rounded-xl border border-slate-200 bg-canvas/70 p-3.5 transition-colors hover:border-brand hover:bg-brand-soft/40"
-              >
+      {/* 9. E-Resources & Jejaring Jurnal (Full-Width Spacious Logo Cards) */}
+      <section aria-labelledby="eresources-heading" className="af-card p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="min-w-0">
+            <h2
+              id="eresources-heading"
+              className="font-heading text-lg font-extrabold text-slate-900 sm:text-xl"
+            >
+              E-Resources &amp; Jejaring Jurnal
+            </h2>
+            <p className="text-xs text-slate-500 sm:text-sm">
+              Akses langsung basis data ilmiah, indeks riset, dan repositori mitra
+            </p>
+          </div>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-deep">
+            <Globe className="h-5 w-5" aria-hidden="true" />
+          </span>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {resources.map((res) => (
+            <a
+              key={res.id}
+              href={res.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex flex-col rounded-2xl border border-slate-200 bg-canvas/70 p-4 transition-all hover:border-brand hover:bg-brand-soft/35 hover:shadow-card"
+            >
+              <div className="flex h-20 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white px-5 py-3">
                 {res.logoUrl ? (
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5">
-                    <Image
-                      src={res.logoUrl}
-                      alt={`Logo ${res.name}`}
-                      width={40}
-                      height={40}
-                      unoptimized={!isOptimizableBlobUrl(res.logoUrl)}
-                      className="h-full w-full object-contain"
-                    />
-                  </span>
+                  <Image
+                    src={res.logoUrl}
+                    alt={`Logo ${res.name}`}
+                    width={180}
+                    height={56}
+                    unoptimized={!isOptimizableBlobUrl(res.logoUrl)}
+                    className="max-h-12 w-auto max-w-[180px] object-contain transition-transform duration-200 group-hover:scale-[1.03]"
+                  />
                 ) : (
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-deep font-mono text-xs font-extrabold text-white">
+                  <span className="inline-flex h-12 min-w-[76px] items-center justify-center rounded-xl bg-brand-deep px-4 font-mono text-sm font-extrabold tracking-wide text-white">
                     {res.logoText}
                   </span>
                 )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <h3 className="truncate font-heading text-sm font-bold text-slate-900 group-hover:text-brand-deep">
-                      {res.name}
-                    </h3>
-                    <ExternalLink
-                      className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-brand-deep"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <span className="text-[11px] font-semibold text-brand-deep">{res.category}</span>
-                  <p className="mt-1 line-clamp-2 text-xs text-slate-600">{res.description}</p>
+              </div>
+
+              <div className="mt-3.5 flex flex-1 flex-col">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-deep">
+                    {res.category}
+                  </span>
+                  <ExternalLink
+                    className="h-4 w-4 shrink-0 text-slate-400 transition-colors group-hover:text-brand-deep"
+                    aria-hidden="true"
+                  />
                 </div>
-              </a>
-            ))}
-          </div>
+                <h3 className="mt-2 font-heading text-base font-bold text-slate-900 group-hover:text-brand-deep">
+                  {res.name}
+                </h3>
+                <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                  {res.description}
+                </p>
+              </div>
+            </a>
+          ))}
         </div>
       </section>
 

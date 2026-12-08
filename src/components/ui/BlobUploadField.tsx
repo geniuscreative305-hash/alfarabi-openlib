@@ -25,7 +25,7 @@ const MAX_DIMENSION_BY_SCOPE: Partial<Record<BlobUploadScope, number>> = {
   "cms-banner": 1600,
   "cms-event": 1200,
   "cms-news": 1400,
-  "cms-eresource": 256,
+  "cms-eresource": 512,
   "site-logo": 640,
   "site-favicon": 192,
 };
