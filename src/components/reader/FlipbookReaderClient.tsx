@@ -9,7 +9,7 @@ const FlipbookReaderDynamic = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-[#131926] text-slate-200">
+      <div className="flex h-[100dvh] w-full flex-col items-center justify-center gap-3 bg-[#131926] text-slate-200">
         <Loader2 className="h-8 w-8 animate-spin text-[#4B9DEF]" aria-hidden="true" />
         <p className="font-heading text-sm font-semibold">Memuat Pembaca Buku Interaktif...</p>
       </div>
@@ -20,4 +20,3 @@ const FlipbookReaderDynamic = dynamic(
 export function FlipbookReaderClient(props: FlipbookReaderProps) {
   return <FlipbookReaderDynamic {...props} />;
 }
-

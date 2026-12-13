@@ -2,13 +2,16 @@
 
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { forwardRef, useEffect, useRef, useState } from "react";
+import { PdfPageLruCache } from "./page-cache";
 
 interface FlipbookPageProps {
   pdfDoc: PDFDocumentProxy;
+  pageCache: PdfPageLruCache;
   pageNumber: number;
   pageWidth: number;
   pageHeight: number;
   shouldRender: boolean;
+  isBookReady: boolean;
   renderScale: number;
   isLeftPage: boolean;
   isSingleMode: boolean;
@@ -17,10 +20,12 @@ interface FlipbookPageProps {
 export const FlipbookPage = forwardRef<HTMLDivElement, FlipbookPageProps>(function FlipbookPage(
   {
     pdfDoc,
+    pageCache,
     pageNumber,
     pageWidth,
     pageHeight,
     shouldRender,
+    isBookReady,
     renderScale,
     isLeftPage,
     isSingleMode,
@@ -35,14 +40,39 @@ export const FlipbookPage = forwardRef<HTMLDivElement, FlipbookPageProps>(functi
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Release GPU/RAM canvas backing store when page moves outside active render window
-    if (!shouldRender) {
-      if (canvas.width > 0 || canvas.height > 0) {
+    // Release visible canvas backing store when page moves outside active render window
+    if (!shouldRender || !isBookReady || pageWidth <= 0 || pageHeight <= 0) {
+      if (!shouldRender && (canvas.width > 0 || canvas.height > 0)) {
         canvas.width = 0;
         canvas.height = 0;
+        setRendered(false);
       }
-      setRendered(false);
       return;
+    }
+
+    const dpr = Math.max(window.devicePixelRatio || 1, 2);
+    const cacheKey = PdfPageLruCache.makeKey(
+      pageNumber,
+      pageWidth,
+      pageHeight,
+      renderScale,
+      dpr
+    );
+
+    // Fast path: blit instantly from in-memory LRU cache (0ms flicker-free)
+    const cached = pageCache.get(cacheKey);
+    if (cached) {
+      canvas.width = cached.pixelWidth;
+      canvas.height = cached.pixelHeight;
+      const ctx = canvas.getContext("2d", { alpha: false });
+      if (ctx) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(cached.canvas, 0, 0);
+        setPageError(false);
+        setRendered(true);
+        return;
+      }
     }
 
     let cancelled = false;
@@ -60,34 +90,52 @@ export const FlipbookPage = forwardRef<HTMLDivElement, FlipbookPageProps>(functi
           pageHeight / baseViewport.height
         );
 
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const effectiveScale = Math.max(0.5, fitScale * renderScale * dpr);
-        const viewport = page.getViewport({ scale: effectiveScale });
+        const cssViewport = page.getViewport({
+          scale: Math.max(0.5, fitScale * renderScale),
+        });
 
         const targetCanvas = canvasRef.current;
         if (!targetCanvas || cancelled) return;
 
-        targetCanvas.width = Math.floor(viewport.width);
-        targetCanvas.height = Math.floor(viewport.height);
+        const pixelWidth = Math.max(1, Math.floor(cssViewport.width * dpr));
+        const pixelHeight = Math.max(1, Math.floor(cssViewport.height * dpr));
+
+        targetCanvas.width = pixelWidth;
+        targetCanvas.height = pixelHeight;
 
         const ctx = targetCanvas.getContext("2d", { alpha: false });
         if (!ctx) return;
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+        ctx.clearRect(0, 0, pixelWidth, pixelHeight);
         ctx.fillStyle = "#FDFCFA";
-        ctx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
+        ctx.fillRect(0, 0, pixelWidth, pixelHeight);
 
         renderTask = page.render({
           canvasContext: ctx,
-          viewport,
+          viewport: cssViewport,
+          transform: [dpr, 0, 0, dpr, 0, 0],
           canvas: targetCanvas,
         });
 
         await renderTask.promise;
-        if (!cancelled) {
-          setRendered(true);
+        if (cancelled) return;
+
+        // Snapshot crisp rendered bitmap into bounded LRU cache for instant revisits
+        const snapshot = document.createElement("canvas");
+        snapshot.width = pixelWidth;
+        snapshot.height = pixelHeight;
+        const snapCtx = snapshot.getContext("2d", { alpha: false });
+        if (snapCtx) {
+          snapCtx.drawImage(targetCanvas, 0, 0);
+          pageCache.set(cacheKey, {
+            canvas: snapshot,
+            pixelWidth,
+            pixelHeight,
+          });
         }
+
+        setRendered(true);
       } catch (err) {
         const name = err instanceof Error ? err.name : "";
         if (!cancelled && name !== "RenderingCancelledException") {
@@ -108,7 +156,7 @@ export const FlipbookPage = forwardRef<HTMLDivElement, FlipbookPageProps>(functi
         }
       }
     };
-  }, [pdfDoc, pageNumber, pageWidth, pageHeight, shouldRender, renderScale]);
+  }, [pdfDoc, pageCache, pageNumber, pageWidth, pageHeight, shouldRender, isBookReady, renderScale]);
 
   return (
     <div
@@ -117,17 +165,20 @@ export const FlipbookPage = forwardRef<HTMLDivElement, FlipbookPageProps>(functi
       style={{ width: pageWidth, height: pageHeight }}
       data-density={pageNumber === 1 ? "hard" : "soft"}
     >
-      {/* Crisp PDF Canvas */}
+      {/* Crisp High-DPI PDF Canvas */}
       <div className="flex h-full w-full items-center justify-center bg-[#FDFCFA]">
         <canvas
           ref={canvasRef}
-          className={`max-h-full max-w-full object-contain transition-opacity duration-200 ${
+          className={`max-h-full max-w-full object-contain transition-opacity duration-150 ${
             rendered ? "opacity-100" : "opacity-0"
           }`}
           style={{
             width: "100%",
             height: "100%",
             objectFit: "contain",
+            imageRendering: "-webkit-optimize-contrast",
+            backfaceVisibility: "hidden",
+            WebkitBackfaceVisibility: "hidden",
           }}
         />
       </div>
@@ -172,7 +223,7 @@ export const FlipbookPage = forwardRef<HTMLDivElement, FlipbookPageProps>(functi
         />
       )}
 
-      {/* Subtle Paper Edge Line & Page Folio */}
+      {/* Subtle Paper Folio Number */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute bottom-2 inset-x-0 flex justify-center"
@@ -184,4 +235,3 @@ export const FlipbookPage = forwardRef<HTMLDivElement, FlipbookPageProps>(functi
     </div>
   );
 });
-

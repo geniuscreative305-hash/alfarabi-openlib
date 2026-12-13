@@ -17,10 +17,11 @@ import {
   ZoomOut,
 } from "lucide-react";
 import Link from "next/link";
-import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import HTMLFlipBook from "react-pageflip";
 import { FlipbookPage } from "./FlipbookPage";
+import { PdfPageLruCache } from "./page-cache";
 
 export interface FlipbookReaderProps {
   title: string;
@@ -41,8 +42,7 @@ interface FlipBookHandle {
 }
 
 /**
- * Synthesizes a subtle, crisp paper-turn sound via Web Audio API
- * (zero external audio asset required).
+ * Synthesizes a subtle paper-turn sound via Web Audio API.
  */
 function playPaperFlipSound(audioCtxRef: React.MutableRefObject<AudioContext | null>) {
   try {
@@ -59,7 +59,7 @@ function playPaperFlipSound(audioCtxRef: React.MutableRefObject<AudioContext | n
       void ctx.resume();
     }
 
-    const duration = 0.14;
+    const duration = 0.13;
     const sampleRate = ctx.sampleRate;
     const bufferSize = Math.floor(sampleRate * duration);
     const buffer = ctx.createBuffer(1, bufferSize, sampleRate);
@@ -67,7 +67,6 @@ function playPaperFlipSound(audioCtxRef: React.MutableRefObject<AudioContext | n
 
     for (let i = 0; i < bufferSize; i++) {
       const progress = i / bufferSize;
-      // Soft bell-shaped paper rustle envelope
       const env = Math.sin(progress * Math.PI) * (1 - progress * 0.45);
       data[i] = (Math.random() * 2 - 1) * env * 0.22;
     }
@@ -103,12 +102,14 @@ export function FlipbookReader({
   fallbackStandardPdfUrl,
 }: FlipbookReaderProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLElement | null>(null);
   const flipBookRef = useRef<FlipBookHandle | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const pageCacheRef = useRef<PdfPageLruCache>(new PdfPageLruCache(12));
 
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [totalPages, setTotalPages] = useState(0);
-  const [aspectRatio, setAspectRatio] = useState(0.707); // A4 default width/height
+  const [aspectRatio, setAspectRatio] = useState(0.707);
   const [loadProgress, setLoadProgress] = useState(0);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -118,20 +119,44 @@ export function FlipbookReader({
   const [zoom, setZoom] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [isBookReady, setIsBookReady] = useState(false);
 
-  const [viewport, setViewport] = useState({ width: 1280, height: 800 });
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
 
-  // Track viewport size for responsive double-page (>=768px) vs single-page (<768px)
+  // Observe actual reading stage container with 120ms debounce for exact High-DPI dimensions
   useEffect(() => {
-    function updateSize() {
-      setViewport({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
-    }
-    updateSize();
-    window.addEventListener("resize", updateSize);
-    return () => window.removeEventListener("resize", updateSize);
+    const el = stageRef.current;
+    if (!el) return;
+
+    let timerId: number | null = null;
+    const commitSize = (w: number, h: number) => {
+      if (w <= 0 || h <= 0) return;
+      setStageSize((prev) =>
+        Math.abs(prev.width - w) < 2 && Math.abs(prev.height - h) < 2
+          ? prev
+          : { width: Math.floor(w), height: Math.floor(h) }
+      );
+    };
+
+    // Measure immediately on mount so page 1 renders without waiting
+    const initialRect = el.getBoundingClientRect();
+    commitSize(initialRect.width, initialRect.height);
+
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      if (timerId !== null) window.clearTimeout(timerId);
+      timerId = window.setTimeout(() => {
+        commitSize(width, height);
+      }, 120);
+    });
+
+    observer.observe(el);
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+      observer.disconnect();
+    };
   }, []);
 
   // Track native fullscreen changes
@@ -143,16 +168,19 @@ export function FlipbookReader({
     return () => document.removeEventListener("fullscreenchange", handleFsChange);
   }, []);
 
-  // Load PDF metadata & first-page aspect ratio progressively using pdfjs-dist
+  // Load PDF metadata & page-1 geometry progressively with HTTP Range chunked streaming
   useEffect(() => {
     let active = true;
     let activeTask: { destroy: () => Promise<void> } | null = null;
+    const cache = pageCacheRef.current;
+    cache.clear();
 
     async function initPdf() {
       try {
         setLoading(true);
+        setIsBookReady(false);
         setErrorMsg(null);
-        setLoadProgress(10);
+        setLoadProgress(12);
 
         const pdfjs = await import("pdfjs-dist");
         pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
@@ -209,24 +237,26 @@ export function FlipbookReader({
 
     return () => {
       active = false;
+      cache.clear();
       if (activeTask) {
         void activeTask.destroy().catch(() => {});
       }
     };
   }, [pdfApiUrl]);
 
-  const isMobile = viewport.width < 768;
+  const effectiveWidth = stageSize.width > 0 ? stageSize.width : 1024;
+  const effectiveHeight = stageSize.height > 0 ? stageSize.height : 640;
+  const isMobile = effectiveWidth < 768;
 
-  // Calculate crisp book page dimensions fitting comfortably inside dark viewport stage
+  // Compute crisp page box strictly inside measured stage dimensions
   const { pageWidth, pageHeight } = useMemo(() => {
-    const toolbarHeight = isMobile ? 116 : 68;
-    const bottomHintHeight = 44;
-    const sidePadding = isMobile ? 28 : 132;
-    const availW = Math.max(260, viewport.width - sidePadding);
-    const availH = Math.max(360, viewport.height - toolbarHeight - bottomHintHeight - 36);
+    const sidePadding = isMobile ? 20 : 124;
+    const verticalPadding = isMobile ? 20 : 28;
+    const availW = Math.max(240, effectiveWidth - sidePadding);
+    const availH = Math.max(320, effectiveHeight - verticalPadding);
 
     const maxPageW = isMobile ? Math.min(availW, 480) : Math.min(availW / 2, 540);
-    const maxPageH = Math.min(availH, 760);
+    const maxPageH = Math.min(availH, 780);
 
     let w = maxPageW;
     let h = w / aspectRatio;
@@ -236,10 +266,155 @@ export function FlipbookReader({
     }
 
     return {
-      pageWidth: Math.max(240, Math.floor(w)),
-      pageHeight: Math.max(320, Math.floor(h)),
+      pageWidth: Math.max(230, Math.floor(w)),
+      pageHeight: Math.max(310, Math.floor(h)),
     };
-  }, [viewport.width, viewport.height, isMobile, aspectRatio]);
+  }, [effectiveWidth, effectiveHeight, isMobile, aspectRatio]);
+
+  // Reset book ready flag when flipbook remounts on layout change, with safety fallback timer
+  const bookMountKey = `${isMobile ? "single" : "spread"}-${pageWidth}x${pageHeight}`;
+  useEffect(() => {
+    if (!pdfDoc || totalPages <= 0) return;
+    setIsBookReady(false);
+    const fallbackTimer = window.setTimeout(() => {
+      setIsBookReady(true);
+    }, 180);
+    return () => window.clearTimeout(fallbackTimer);
+  }, [bookMountKey, pdfDoc, totalPages]);
+
+  const renderScale = Math.max(1, zoom);
+
+  // Idle background pre-render of -2 .. +4 pages into LRU cache so Next/Prev flips feel instant
+  useEffect(() => {
+    if (!pdfDoc || !isBookReady || totalPages <= 0 || pageWidth <= 0 || pageHeight <= 0) {
+      return;
+    }
+
+    let cancelled = false;
+    let currentTask: RenderTask | null = null;
+    let idleHandle: number | null = null;
+    let timeoutHandle: number | null = null;
+
+    const activePage = currentPageIndex + 1;
+    // Prioritize forward pages (+1..+4) then backward (-1..-2)
+    const candidateOffsets = isMobile
+      ? [1, 2, -1, 3, 4, -2]
+      : [2, 3, 1, 4, -1, -2];
+
+    const queue = candidateOffsets
+      .map((offset) => activePage + offset)
+      .filter((p) => p >= 1 && p <= totalPages);
+
+    const dpr = Math.max(window.devicePixelRatio || 1, 2);
+    const cache = pageCacheRef.current;
+
+    const scheduleStep = (fn: () => void) => {
+      const win = window as unknown as {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      };
+      if (typeof win.requestIdleCallback === "function") {
+        idleHandle = win.requestIdleCallback(fn, { timeout: 600 });
+      } else {
+        timeoutHandle = window.setTimeout(fn, 140);
+      }
+    };
+
+    const processNext = (index: number) => {
+      if (cancelled || index >= queue.length) return;
+      const targetPageNum = queue[index];
+      const cacheKey = PdfPageLruCache.makeKey(
+        targetPageNum,
+        pageWidth,
+        pageHeight,
+        renderScale,
+        dpr
+      );
+
+      if (cache.has(cacheKey)) {
+        processNext(index + 1);
+        return;
+      }
+
+      scheduleStep(() => {
+        if (cancelled) return;
+        void (async () => {
+          try {
+            const page = await pdfDoc.getPage(targetPageNum);
+            if (cancelled) return;
+
+            const baseViewport = page.getViewport({ scale: 1 });
+            const fitScale = Math.min(
+              pageWidth / baseViewport.width,
+              pageHeight / baseViewport.height
+            );
+            const cssViewport = page.getViewport({
+              scale: Math.max(0.5, fitScale * renderScale),
+            });
+
+            const pixelWidth = Math.max(1, Math.floor(cssViewport.width * dpr));
+            const pixelHeight = Math.max(1, Math.floor(cssViewport.height * dpr));
+
+            const offscreen = document.createElement("canvas");
+            offscreen.width = pixelWidth;
+            offscreen.height = pixelHeight;
+
+            const ctx = offscreen.getContext("2d", { alpha: false });
+            if (!ctx) return;
+
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+            ctx.fillStyle = "#FDFCFA";
+            ctx.fillRect(0, 0, pixelWidth, pixelHeight);
+
+            currentTask = page.render({
+              canvasContext: ctx,
+              viewport: cssViewport,
+              transform: [dpr, 0, 0, dpr, 0, 0],
+              canvas: offscreen,
+            });
+
+            await currentTask.promise;
+            currentTask = null;
+
+            if (!cancelled) {
+              cache.set(cacheKey, {
+                canvas: offscreen,
+                pixelWidth,
+                pixelHeight,
+              });
+              processNext(index + 1);
+            } else {
+              offscreen.width = 0;
+              offscreen.height = 0;
+            }
+          } catch {
+            currentTask = null;
+          }
+        })();
+      });
+    };
+
+    // Wait briefly so active visible page(s) finish rendering first
+    timeoutHandle = window.setTimeout(() => {
+      processNext(0);
+    }, 180);
+
+    return () => {
+      cancelled = true;
+      if (timeoutHandle !== null) window.clearTimeout(timeoutHandle);
+      const win = window as unknown as { cancelIdleCallback?: (id: number) => void };
+      if (idleHandle !== null && typeof win.cancelIdleCallback === "function") {
+        win.cancelIdleCallback(idleHandle);
+      }
+      if (currentTask) {
+        try {
+          currentTask.cancel();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [pdfDoc, isBookReady, currentPageIndex, totalPages, pageWidth, pageHeight, renderScale, isMobile]);
 
   const handleFlipPrev = useCallback(() => {
     flipBookRef.current?.pageFlip()?.flipPrev();
@@ -262,13 +437,13 @@ export function FlipbookReader({
       try {
         flipBookRef.current?.pageFlip()?.turnToPage(targetIndex);
       } catch {
-        // fallback no-op if flipbook is mid-transition
+        // ignore if mid-transition
       }
     },
     [goToInput, totalPages]
   );
 
-  // Keyboard navigation (Left/Right arrows, Zoom +/-)
+  // Keyboard navigation (Left/Right arrows, Zoom +/-/0)
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
@@ -315,9 +490,8 @@ export function FlipbookReader({
     }
   };
 
-  // Page range indicator: "Halaman 1 dari 253" (cover/mobile) or "Halaman 2–3 dari 253" (spread)
   const pageIndicatorLabel = useMemo(() => {
-    if (totalPages <= 0) return "Memuat halaman...";
+    if (totalPages <= 0) return "Memuat...";
     const activePageNum = currentPageIndex + 1;
     if (isMobile || activePageNum === 1 || activePageNum >= totalPages) {
       return `Halaman ${activePageNum} dari ${totalPages}`;
@@ -326,7 +500,7 @@ export function FlipbookReader({
     return `Halaman ${activePageNum}–${rightPage} dari ${totalPages}`;
   }, [currentPageIndex, totalPages, isMobile]);
 
-  // Windowed rendering bounds: active spread +/- 2 pages (max 5-6 canvases mounted simultaneously)
+  // Active DOM canvas window: active - 2 .. active + 3 (adjacent pages stay live & instant)
   const renderWindowMin = Math.max(1, currentPageIndex + 1 - 2);
   const renderWindowMax = Math.min(
     totalPages,
@@ -343,16 +517,16 @@ export function FlipbookReader({
   return (
     <div
       ref={containerRef}
-      className="flex h-screen w-full flex-col overflow-hidden bg-[#131926] text-slate-100"
+      className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#131926] text-slate-100"
     >
       {/* Warm Dark-Slate Top Reading Toolbar */}
-      <header className="z-30 shrink-0 border-b border-slate-700/70 bg-[#1A2233]/95 px-3 py-2.5 backdrop-blur-md sm:px-5">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5">
+      <header className="z-30 shrink-0 border-b border-slate-700/70 bg-[#1A2233]/95 px-3 py-2 backdrop-blur-md sm:px-5 sm:py-2.5">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
           {/* Left: Back + Title */}
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             <Link
               href={backHref}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:border-brand hover:bg-slate-800 hover:text-white"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:border-[#4B9DEF] hover:bg-slate-800 hover:text-white"
               title={backLabel}
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -367,19 +541,19 @@ export function FlipbookReader({
                 </h1>
               </div>
               {subtitle && (
-                <p className="truncate text-[11px] text-slate-400">{subtitle}</p>
+                <p className="hidden truncate text-[11px] text-slate-400 sm:block">
+                  {subtitle}
+                </p>
               )}
             </div>
           </div>
 
-          {/* Center / Right Controls */}
+          {/* Right Controls */}
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            {/* Active Page Indicator */}
-            <span className="rounded-lg bg-slate-800/90 px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-200 ring-1 ring-slate-700">
+            <span className="rounded-lg bg-slate-800/90 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-slate-200 ring-1 ring-slate-700 sm:text-xs">
               {pageIndicatorLabel}
             </span>
 
-            {/* Go to Page Input */}
             {totalPages > 1 && (
               <form onSubmit={handleGoToPage} className="hidden items-center gap-1 md:flex">
                 <label htmlFor="flipbook-goto" className="sr-only">
@@ -405,7 +579,7 @@ export function FlipbookReader({
             )}
 
             {/* Zoom Controls */}
-            <div className="hidden items-center rounded-lg border border-slate-700 bg-slate-800/80 p-0.5 sm:flex">
+            <div className="flex items-center rounded-lg border border-slate-700 bg-slate-800/80 p-0.5">
               <button
                 type="button"
                 onClick={() => setZoom((z) => Math.max(0.75, Number((z - 0.15).toFixed(2))))}
@@ -419,7 +593,7 @@ export function FlipbookReader({
               <button
                 type="button"
                 onClick={() => setZoom(1)}
-                className="px-2 font-mono text-[11px] font-semibold text-slate-200 hover:text-white"
+                className="hidden px-2 font-mono text-[11px] font-semibold text-slate-200 hover:text-white sm:inline-block"
                 title="Reset Zoom ke 100%"
               >
                 {Math.round(zoom * 100)}%
@@ -447,7 +621,6 @@ export function FlipbookReader({
               )}
             </div>
 
-            {/* Paper Flip Sound Toggle */}
             <button
               type="button"
               onClick={() => setSoundEnabled((prev) => !prev)}
@@ -466,11 +639,10 @@ export function FlipbookReader({
               )}
             </button>
 
-            {/* Fullscreen Toggle */}
             <button
               type="button"
               onClick={() => void toggleFullscreen()}
-              className="rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-200 transition-colors hover:border-[#4B9DEF] hover:text-white"
+              className="hidden rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-200 transition-colors hover:border-[#4B9DEF] hover:text-white sm:inline-flex"
               title={isFullscreen ? "Keluar Layar Penuh" : "Layar Penuh"}
               aria-label={isFullscreen ? "Keluar layar penuh" : "Mode layar penuh"}
             >
@@ -481,7 +653,6 @@ export function FlipbookReader({
               )}
             </button>
 
-            {/* Standard PDF Fallback */}
             <a
               href={standardPdfHref}
               target="_blank"
@@ -497,8 +668,11 @@ export function FlipbookReader({
         </div>
       </header>
 
-      {/* Main Reading Stage */}
-      <main className="relative flex flex-1 items-center justify-center overflow-auto bg-[radial-gradient(ellipse_at_center,_#1E293B_0%,_#111827_70%,_#0B1120_100%)] p-3 sm:p-6">
+      {/* Main Reading Stage (measured via ResizeObserver) */}
+      <main
+        ref={stageRef}
+        className="relative flex flex-1 touch-pan-y items-center justify-center overflow-auto bg-[radial-gradient(ellipse_at_center,_#1E293B_0%,_#111827_70%,_#0B1120_100%)] p-2 sm:p-4"
+      >
         {loading && (
           <div className="flex max-w-sm flex-col items-center gap-4 rounded-2xl border border-slate-700/80 bg-[#1A2233]/90 p-7 text-center shadow-2xl">
             <Loader2 className="h-8 w-8 animate-spin text-[#4B9DEF]" aria-hidden="true" />
@@ -507,13 +681,13 @@ export function FlipbookReader({
                 Menyiapkan Buku Interaktif...
               </p>
               <p className="text-xs text-slate-400">
-                Memuat struktur halaman secara bertahap agar tetap ringan.
+                Mengalirkan halaman awal secara bertahap agar siap baca seketika.
               </p>
             </div>
             <div className="h-1.5 w-52 overflow-hidden rounded-full bg-slate-800">
               <div
                 className="h-full rounded-full bg-[#4B9DEF] transition-all duration-300"
-                style={{ width: `${Math.max(12, loadProgress)}%` }}
+                style={{ width: `${Math.max(14, loadProgress)}%` }}
               />
             </div>
           </div>
@@ -557,7 +731,7 @@ export function FlipbookReader({
               type="button"
               onClick={handleFlipPrev}
               disabled={currentPageIndex <= 0}
-              className="fixed left-2 top-1/2 z-20 -translate-y-1/2 rounded-full border border-slate-700/80 bg-[#1A2233]/90 p-2.5 text-slate-200 shadow-lg backdrop-blur-sm transition-all hover:scale-105 hover:border-[#4B9DEF] hover:text-white disabled:pointer-events-none disabled:opacity-25 sm:left-5 sm:p-3"
+              className="fixed left-2 top-1/2 z-20 -translate-y-1/2 rounded-full border border-slate-700/80 bg-[#1A2233]/90 p-2 text-slate-200 shadow-lg backdrop-blur-sm transition-all hover:scale-105 hover:border-[#4B9DEF] hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-25 sm:left-5 sm:p-3"
               title="Halaman Sebelumnya (Panah Kiri)"
               aria-label="Halaman sebelumnya"
             >
@@ -566,7 +740,7 @@ export function FlipbookReader({
 
             {/* Zoomable Flipbook Book Stage */}
             <div
-              className="flex items-center justify-center transition-transform duration-200 ease-out"
+              className="flex items-center justify-center transition-transform duration-150 ease-out will-change-transform"
               style={{
                 transform: `scale(${zoom})`,
                 transformOrigin: "center center",
@@ -574,14 +748,14 @@ export function FlipbookReader({
             >
               <div className="rounded-lg shadow-[0_24px_64px_rgba(0,0,0,0.65)] ring-1 ring-white/10">
                 <HTMLFlipBook
-                  key={`${isMobile ? "single" : "spread"}-${pageWidth}x${pageHeight}`}
+                  key={bookMountKey}
                   ref={flipBookRef as never}
                   width={pageWidth}
                   height={pageHeight}
                   size="fixed"
-                  minWidth={240}
+                  minWidth={230}
                   maxWidth={600}
-                  minHeight={320}
+                  minHeight={310}
                   maxHeight={820}
                   maxShadowOpacity={0.45}
                   showCover={true}
@@ -589,16 +763,19 @@ export function FlipbookReader({
                   usePortrait={isMobile}
                   startPage={currentPageIndex}
                   drawShadow={true}
-                  flippingTime={650}
+                  flippingTime={580}
                   startZIndex={0}
                   autoSize={false}
                   clickEventForward={true}
                   useMouseEvents={true}
-                  swipeDistance={28}
+                  swipeDistance={22}
                   showPageCorners={true}
                   disableFlipByClick={false}
                   className="af-flipbook"
                   style={{}}
+                  onInit={() => {
+                    setIsBookReady(true);
+                  }}
                   onFlip={(e: { data: number }) => {
                     const nextIndex = typeof e.data === "number" ? e.data : 0;
                     setCurrentPageIndex(nextIndex);
@@ -611,17 +788,18 @@ export function FlipbookReader({
                   {pageNumbers.map((pageNum) => {
                     const shouldRender =
                       pageNum >= renderWindowMin && pageNum <= renderWindowMax;
-                    // With showCover=true: page 1 is right cover; page 2 is left, page 3 is right, etc.
                     const isLeftPage = pageNum > 1 && pageNum % 2 === 0;
                     return (
                       <FlipbookPage
                         key={pageNum}
                         pdfDoc={pdfDoc}
+                        pageCache={pageCacheRef.current}
                         pageNumber={pageNum}
                         pageWidth={pageWidth}
                         pageHeight={pageHeight}
                         shouldRender={shouldRender}
-                        renderScale={Math.max(1, zoom)}
+                        isBookReady={isBookReady}
+                        renderScale={renderScale}
                         isLeftPage={isLeftPage}
                         isSingleMode={isMobile}
                       />
@@ -636,7 +814,7 @@ export function FlipbookReader({
               type="button"
               onClick={handleFlipNext}
               disabled={currentPageIndex >= totalPages - 1}
-              className="fixed right-2 top-1/2 z-20 -translate-y-1/2 rounded-full border border-slate-700/80 bg-[#1A2233]/90 p-2.5 text-slate-200 shadow-lg backdrop-blur-sm transition-all hover:scale-105 hover:border-[#4B9DEF] hover:text-white disabled:pointer-events-none disabled:opacity-25 sm:right-5 sm:p-3"
+              className="fixed right-2 top-1/2 z-20 -translate-y-1/2 rounded-full border border-slate-700/80 bg-[#1A2233]/90 p-2 text-slate-200 shadow-lg backdrop-blur-sm transition-all hover:scale-105 hover:border-[#4B9DEF] hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-25 sm:right-5 sm:p-3"
               title="Halaman Berikutnya (Panah Kanan)"
               aria-label="Halaman berikutnya"
             >
@@ -649,7 +827,7 @@ export function FlipbookReader({
       {/* Bottom Reading Guide Strip */}
       <footer className="z-20 shrink-0 border-t border-slate-800/80 bg-[#161D2C] px-4 py-2 text-center text-[11px] text-slate-400">
         {isMobile ? (
-          <span>Geser atau ketuk tepi halaman untuk membalik lembar buku</span>
+          <span>Geser layar ke kiri/kanan atau ketuk tepi halaman untuk membalik lembar</span>
         ) : (
           <span>
             Klik atau tarik sudut halaman, gunakan tombol panah kiri/kanan pada keyboard, atau lompat langsung ke nomor halaman.
@@ -659,4 +837,3 @@ export function FlipbookReader({
     </div>
   );
 }
-
