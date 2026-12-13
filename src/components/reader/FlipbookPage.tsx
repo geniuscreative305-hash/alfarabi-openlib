@@ -73,6 +73,8 @@ export const FlipbookPage = forwardRef<HTMLDivElement, FlipbookPageProps>(functi
         const ctx = targetCanvas.getContext("2d", { alpha: false });
         if (!ctx) return;
 
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
         ctx.fillStyle = "#FDFCFA";
         ctx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
 

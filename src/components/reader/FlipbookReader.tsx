@@ -159,6 +159,11 @@ export function FlipbookReader({
 
         const loadingTask = pdfjs.getDocument({
           url: pdfApiUrl,
+          cMapUrl: "/cmaps/",
+          cMapPacked: true,
+          standardFontDataUrl: "/standard_fonts/",
+          wasmUrl: "/wasm/",
+          useSystemFonts: true,
           disableAutoFetch: true,
           disableStream: false,
           rangeChunkSize: 65536,
