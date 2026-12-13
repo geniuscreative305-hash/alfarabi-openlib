@@ -3,6 +3,7 @@
 import { BookCopy, BookMarked, Search, SlidersHorizontal, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { PopularTopic } from "@/lib/popular-topics";
 
 interface HeroSearchCardProps {
   stats: {
@@ -12,11 +13,10 @@ interface HeroSearchCardProps {
     ebookTitles: number;
   };
   categories: Array<{ id: number; name: string; slug: string; ddcCode: string }>;
+  popularTopics: PopularTopic[];
 }
 
-const POPULAR_TOPICS = ["PostgreSQL", "Al-Farabi", "Keamanan Web", "Statistika", "Tipografi"];
-
-export function HeroSearchCard({ stats, categories }: HeroSearchCardProps) {
+export function HeroSearchCard({ stats, categories, popularTopics }: HeroSearchCardProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -246,20 +246,22 @@ export function HeroSearchCard({ stats, categories }: HeroSearchCardProps) {
               </div>
             )}
 
-            {/* Popular topics: single horizontally scrollable row on mobile, wrap on >= sm */}
-            <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar py-0.5 text-xs text-slate-500 sm:flex-wrap sm:overflow-visible">
-              <span className="shrink-0 font-medium text-slate-600">Topik populer:</span>
-              {POPULAR_TOPICS.map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => router.push(`/catalog?q=${encodeURIComponent(tag)}`)}
-                  className="shrink-0 whitespace-nowrap touch-manipulation rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-medium text-slate-700 transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand-deep"
-                >
-                  {tag}
-                </button>
-              ))}
-            </div>
+            {/* Popular topics: dynamically sourced from Neon DB */}
+            {popularTopics.length > 0 && (
+              <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar py-0.5 text-xs text-slate-500 sm:flex-wrap sm:overflow-visible">
+                <span className="shrink-0 font-medium text-slate-600">Topik populer:</span>
+                {popularTopics.map((topic) => (
+                  <button
+                    key={`${topic.source}-${topic.label}`}
+                    type="button"
+                    onClick={() => router.push(topic.href)}
+                    className="shrink-0 whitespace-nowrap touch-manipulation rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-medium text-slate-700 transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand-deep"
+                  >
+                    {topic.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </form>
         </div>
       </div>

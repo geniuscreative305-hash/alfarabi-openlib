@@ -3,6 +3,7 @@ import { dbRead } from "@/db";
 import { academicWorks, books, categories } from "@/db/schema";
 import { isZoneOpenNow } from "@/lib/format";
 import { getMobileAuthSession, mobileError, mobileOk } from "@/lib/mobile-api";
+import { getPopularTopics } from "@/lib/popular-topics";
 import {
   getActiveBanners,
   getAllCategories,
@@ -26,6 +27,7 @@ export async function GET(request: Request) {
       hours,
       worksCountRows,
       recommendedResult,
+      popularTopics,
     ] = await Promise.all([
       getSiteSettings(),
       getActiveBanners(),
@@ -63,6 +65,7 @@ export async function GET(request: Request) {
             .orderBy(desc(books.viewCount), desc(books.createdAt))
             .limit(8)
             .then((items) => ({ items, isPersonalized: false })),
+      getPopularTopics(5),
     ]);
 
     const operationalHours = hours.map((h) => ({
@@ -143,6 +146,7 @@ export async function GET(request: Request) {
           slug: c.slug,
           ddcCode: c.ddcCode,
         })),
+        popularTopics,
         operationalHours,
       },
       { noStore: Boolean(session) }

@@ -29,6 +29,7 @@ import {
   getJakartaParts,
   isZoneOpenNow,
 } from "@/lib/format";
+import { getPopularTopics } from "@/lib/popular-topics";
 import {
   getActiveBanners,
   getActiveEResources,
@@ -157,6 +158,7 @@ export default async function HomePage() {
     latestNews,
     resources,
     analytics,
+    popularTopics,
   ] = await Promise.all([
     getSession(),
     getPortalStats(),
@@ -168,6 +170,7 @@ export default async function HomePage() {
     getLatestNews(6),
     getActiveEResources(),
     getTodayAnalytics(),
+    getPopularTopics(5),
   ]);
 
   const jakartaNow = getJakartaParts();
@@ -175,7 +178,7 @@ export default async function HomePage() {
   return (
     <div className="space-y-6 pb-8 sm:space-y-8 lg:space-y-10">
       {/* 2. Hero Search Card */}
-      <HeroSearchCard stats={stats} categories={categories} />
+      <HeroSearchCard stats={stats} categories={categories} popularTopics={popularTopics} />
 
       {/* 3. Banner Carousel */}
       <BannerCarousel banners={activeBanners} />

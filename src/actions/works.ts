@@ -551,6 +551,7 @@ export async function adminArchiveWorkAction(workId: string): Promise<ActionResu
     });
 
     revalidateTag(CACHE_TAGS.works);
+    revalidatePath("/");
     revalidatePath("/karya");
     revalidatePath("/dashboard");
     revalidatePath("/admin/works");
