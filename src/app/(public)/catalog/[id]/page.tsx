@@ -259,6 +259,8 @@ export default async function BookDetailPage({
                 format: book.format,
                 availableCopies: book.availableCopies,
                 ebookUrl: book.ebookUrl,
+                categoryName: book.categoryName,
+                categorySlug: book.categorySlug,
               }}
               isLoggedIn={Boolean(session)}
               initialBookmarked={isBookmarked}

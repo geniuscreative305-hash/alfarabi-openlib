@@ -208,7 +208,12 @@ export default async function AcademicWorkDetailPage({ params }: WorkDetailPageP
             </div>
           </div>
 
-          <WorkDigitalFilesCard workId={work.id} isLoggedIn={isLoggedIn} files={publicFiles} />
+          <WorkDigitalFilesCard
+            workId={work.id}
+            workType={work.workType}
+            isLoggedIn={isLoggedIn}
+            files={publicFiles}
+          />
         </aside>
 
         {/* RIGHT COLUMN: Title, Abstract, Metadata Grid, Citations, AI Resume & Comparison */}

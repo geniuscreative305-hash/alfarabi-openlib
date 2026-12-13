@@ -1,10 +1,11 @@
 "use client";
 
-import { CloudDownload, FileText, Loader2, Lock } from "lucide-react";
+import { BookOpenText, CloudDownload, FileText, Loader2, Lock } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { downloadWorkFileAction } from "@/actions/works";
 import { useToast } from "@/components/ui/ToastProvider";
+import { canUseFlipbookForWork } from "@/lib/reader-policy";
 
 export interface PublicWorkFileItem {
   id: string | null;
@@ -15,16 +16,19 @@ export interface PublicWorkFileItem {
 
 interface WorkDigitalFilesCardProps {
   workId: string;
+  workType: string;
   isLoggedIn: boolean;
   files: PublicWorkFileItem[];
 }
 
 export function WorkDigitalFilesCard({
   workId,
+  workType,
   isLoggedIn,
   files,
 }: WorkDigitalFilesCardProps) {
   const { notify } = useToast();
+  const supportsFlipbook = canUseFlipbookForWork(workType);
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>(() => {
     const map: Record<string, number> = {};
@@ -77,6 +81,16 @@ export function WorkDigitalFilesCard({
             .
           </p>
         </div>
+      )}
+
+      {isLoggedIn && supportsFlipbook && (
+        <Link
+          href={`/karya/${workId}/read`}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700"
+        >
+          <BookOpenText className="h-4 w-4" aria-hidden="true" />
+          Baca Interaktif (Flipbook)
+        </Link>
       )}
 
       <ul className="divide-y divide-slate-100">

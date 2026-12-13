@@ -1,0 +1,185 @@
+"use client";
+
+import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import { forwardRef, useEffect, useRef, useState } from "react";
+
+interface FlipbookPageProps {
+  pdfDoc: PDFDocumentProxy;
+  pageNumber: number;
+  pageWidth: number;
+  pageHeight: number;
+  shouldRender: boolean;
+  renderScale: number;
+  isLeftPage: boolean;
+  isSingleMode: boolean;
+}
+
+export const FlipbookPage = forwardRef<HTMLDivElement, FlipbookPageProps>(function FlipbookPage(
+  {
+    pdfDoc,
+    pageNumber,
+    pageWidth,
+    pageHeight,
+    shouldRender,
+    renderScale,
+    isLeftPage,
+    isSingleMode,
+  },
+  ref
+) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [rendered, setRendered] = useState(false);
+  const [pageError, setPageError] = useState(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    // Release GPU/RAM canvas backing store when page moves outside active render window
+    if (!shouldRender) {
+      if (canvas.width > 0 || canvas.height > 0) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+      setRendered(false);
+      return;
+    }
+
+    let cancelled = false;
+    let renderTask: RenderTask | null = null;
+
+    async function renderPdfPage() {
+      try {
+        setPageError(false);
+        const page = await pdfDoc.getPage(pageNumber);
+        if (cancelled) return;
+
+        const baseViewport = page.getViewport({ scale: 1 });
+        const fitScale = Math.min(
+          pageWidth / baseViewport.width,
+          pageHeight / baseViewport.height
+        );
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const effectiveScale = Math.max(0.5, fitScale * renderScale * dpr);
+        const viewport = page.getViewport({ scale: effectiveScale });
+
+        const targetCanvas = canvasRef.current;
+        if (!targetCanvas || cancelled) return;
+
+        targetCanvas.width = Math.floor(viewport.width);
+        targetCanvas.height = Math.floor(viewport.height);
+
+        const ctx = targetCanvas.getContext("2d", { alpha: false });
+        if (!ctx) return;
+
+        ctx.fillStyle = "#FDFCFA";
+        ctx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
+
+        renderTask = page.render({
+          canvasContext: ctx,
+          viewport,
+          canvas: targetCanvas,
+        });
+
+        await renderTask.promise;
+        if (!cancelled) {
+          setRendered(true);
+        }
+      } catch (err) {
+        const name = err instanceof Error ? err.name : "";
+        if (!cancelled && name !== "RenderingCancelledException") {
+          setPageError(true);
+        }
+      }
+    }
+
+    void renderPdfPage();
+
+    return () => {
+      cancelled = true;
+      if (renderTask) {
+        try {
+          renderTask.cancel();
+        } catch {
+          // ignore cancellation race
+        }
+      }
+    };
+  }, [pdfDoc, pageNumber, pageWidth, pageHeight, shouldRender, renderScale]);
+
+  return (
+    <div
+      ref={ref}
+      className="relative overflow-hidden select-none bg-[#FDFCFA]"
+      style={{ width: pageWidth, height: pageHeight }}
+      data-density={pageNumber === 1 ? "hard" : "soft"}
+    >
+      {/* Crisp PDF Canvas */}
+      <div className="flex h-full w-full items-center justify-center bg-[#FDFCFA]">
+        <canvas
+          ref={canvasRef}
+          className={`max-h-full max-w-full object-contain transition-opacity duration-200 ${
+            rendered ? "opacity-100" : "opacity-0"
+          }`}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "contain",
+          }}
+        />
+      </div>
+
+      {/* Skeleton shimmer while page is loading inside window */}
+      {!rendered && !pageError && (
+        <div className="pointer-events-none absolute inset-0 flex flex-col justify-between bg-[#FAF8F4] p-7">
+          <div className="space-y-3 animate-pulse">
+            <div className="h-3 w-2/3 rounded bg-slate-200/80" />
+            <div className="h-2.5 w-full rounded bg-slate-200/60" />
+            <div className="h-2.5 w-11/12 rounded bg-slate-200/60" />
+            <div className="h-2.5 w-4/5 rounded bg-slate-200/60" />
+            <div className="mt-6 h-32 w-full rounded-lg bg-slate-200/50" />
+            <div className="h-2.5 w-full rounded bg-slate-200/60" />
+            <div className="h-2.5 w-5/6 rounded bg-slate-200/60" />
+          </div>
+          <div className="flex items-center justify-center">
+            <span className="rounded-full bg-slate-200/80 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500">
+              Memuat hal. {pageNumber}...
+            </span>
+          </div>
+        </div>
+      )}
+
+      {pageError && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#FAF8F4] p-6 text-center">
+          <p className="text-xs font-semibold text-slate-600">
+            Halaman {pageNumber} tidak dapat dirender.
+          </p>
+        </div>
+      )}
+
+      {/* Realistic Book Spine Shadow (double-page spread) */}
+      {!isSingleMode && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-y-0 w-9 ${
+            isLeftPage
+              ? "right-0 bg-gradient-to-l from-slate-950/20 via-slate-900/5 to-transparent"
+              : "left-0 bg-gradient-to-r from-slate-950/20 via-slate-900/5 to-transparent"
+          }`}
+        />
+      )}
+
+      {/* Subtle Paper Edge Line & Page Folio */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-2 inset-x-0 flex justify-center"
+      >
+        <span className="rounded bg-white/75 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500 backdrop-blur-[1px]">
+          {pageNumber}
+        </span>
+      </div>
+    </div>
+  );
+});
+

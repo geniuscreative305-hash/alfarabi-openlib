@@ -4,18 +4,21 @@ import {
   Bookmark,
   BookmarkCheck,
   BookOpen,
+  BookOpenText,
   Check,
   Copy,
   ExternalLink,
   HandHelping,
   Quote,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { recordEbookAccessAction, toggleBookmarkAction } from "@/actions/catalog";
 import { borrowOrHoldBookAction } from "@/actions/circulation";
 import { useToast } from "@/components/ui/ToastProvider";
 import { generateCitation } from "@/lib/format";
+import { canUseFlipbookForBook } from "@/lib/reader-policy";
 
 interface BookDetailActionsProps {
   book: {
@@ -28,6 +31,8 @@ interface BookDetailActionsProps {
     format: "PHYSICAL" | "EBOOK" | "HYBRID";
     availableCopies: number;
     ebookUrl: string | null;
+    categoryName?: string | null;
+    categorySlug?: string | null;
   };
   isLoggedIn: boolean;
   initialBookmarked: boolean;
@@ -129,6 +134,12 @@ export function BookDetailActions({
 
   const canPhysicalBorrow = book.format === "PHYSICAL" || book.format === "HYBRID";
   const canOpenEbook = (book.format === "EBOOK" || book.format === "HYBRID") && Boolean(book.ebookUrl);
+  const supportsFlipbook = canUseFlipbookForBook({
+    format: book.format,
+    ebookUrl: book.ebookUrl,
+    categoryName: book.categoryName,
+    categorySlug: book.categorySlug,
+  });
 
   return (
     <div className="space-y-5">
@@ -154,15 +165,33 @@ export function BookDetailActions({
           </button>
         )}
 
+        {canOpenEbook && supportsFlipbook && (
+          <Link
+            href={`/catalog/${book.id}/read`}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+          >
+            <BookOpenText className="h-4 w-4" aria-hidden="true" />
+            Baca E-Book
+          </Link>
+        )}
+
         {canOpenEbook && (
           <button
             type="button"
             disabled={ebookLoading}
             onClick={handleOpenEbook}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:opacity-50"
+            className={
+              supportsFlipbook
+                ? "af-btn-secondary"
+                : "inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:opacity-50"
+            }
           >
             <BookOpen className="h-4 w-4" aria-hidden="true" />
-            {ebookLoading ? "Membuka..." : "Akses E-Book"}
+            {ebookLoading
+              ? "Membuka..."
+              : supportsFlipbook
+                ? "Buka PDF Standar"
+                : "Akses E-Book"}
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
