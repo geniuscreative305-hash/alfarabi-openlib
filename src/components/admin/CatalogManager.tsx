@@ -1,8 +1,8 @@
 "use client";
 
-import { Archive, Pencil, Plus, Search, X } from "lucide-react";
+import { Archive, Loader2, Pencil, Plus, Search, Tags, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createBookAction, softDeleteBookAction, updateBookAction } from "@/actions/catalog";
 import { BlobUploadField } from "@/components/ui/BlobUploadField";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
@@ -29,9 +29,20 @@ export interface AdminBookRow {
   language: string;
 }
 
+export interface AdminCategoryRow {
+  id: number;
+  code: string;
+  ddcCode: string;
+  name: string;
+  slug: string;
+  label: string;
+  description?: string;
+  bookCount: number;
+}
+
 interface CatalogManagerProps {
   books: AdminBookRow[];
-  categories: Array<{ id: number; name: string; ddcCode: string }>;
+  categories: AdminCategoryRow[];
 }
 
 const EMPTY_FORM = {
@@ -52,9 +63,22 @@ const EMPTY_FORM = {
   language: "Indonesia",
 };
 
+function sortCategories(list: AdminCategoryRow[]): AdminCategoryRow[] {
+  return [...list].sort((a, b) => {
+    const codeCmp = a.ddcCode.localeCompare(b.ddcCode, "id", { numeric: true });
+    if (codeCmp !== 0) return codeCmp;
+    return a.name.localeCompare(b.name, "id");
+  });
+}
+
 export function CatalogManager({ books, categories }: CatalogManagerProps) {
   const router = useRouter();
   const { notify } = useToast();
+
+  const [categoryList, setCategoryList] = useState<AdminCategoryRow[]>(() =>
+    sortCategories(categories)
+  );
+  const [loadingCategories, setLoadingCategories] = useState(false);
 
   const [filterText, setFilterText] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -67,6 +91,47 @@ export function CatalogManager({ books, categories }: CatalogManagerProps) {
   const [archiveTarget, setArchiveTarget] = useState<AdminBookRow | null>(null);
   const [archiving, setArchiving] = useState(false);
 
+  // Inline "+ Tambah" category panel state inside the book modal
+  const [inlineCatOpen, setInlineCatOpen] = useState(false);
+  const [inlineCatCode, setInlineCatCode] = useState("");
+  const [inlineCatName, setInlineCatName] = useState("");
+  const [inlineCatSaving, setInlineCatSaving] = useState(false);
+  const [inlineCatError, setInlineCatError] = useState<string | null>(null);
+
+  // "Kelola Kategori" modal state
+  const [catModalOpen, setCatModalOpen] = useState(false);
+  const [newCatCode, setNewCatCode] = useState("");
+  const [newCatName, setNewCatName] = useState("");
+  const [creatingCat, setCreatingCat] = useState(false);
+  const [catFormError, setCatFormError] = useState<string | null>(null);
+  const [deleteCatTarget, setDeleteCatTarget] = useState<AdminCategoryRow | null>(null);
+  const [deletingCat, setDeletingCat] = useState(false);
+
+  useEffect(() => {
+    setCategoryList(sortCategories(categories));
+  }, [categories]);
+
+  const fetchCategories = useCallback(async () => {
+    setLoadingCategories(true);
+    try {
+      const res = await fetch("/api/admin/categories", {
+        method: "GET",
+        cache: "no-store",
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        data?: AdminCategoryRow[];
+      };
+      if (res.ok && json.ok && Array.isArray(json.data)) {
+        setCategoryList(sortCategories(json.data));
+      }
+    } catch {
+      // Keep current list on transient error
+    } finally {
+      setLoadingCategories(false);
+    }
+  }, []);
+
   const filteredBooks = books.filter((b) => {
     if (!filterText.trim()) return true;
     const q = filterText.toLowerCase();
@@ -74,18 +139,28 @@ export function CatalogManager({ books, categories }: CatalogManagerProps) {
       b.title.toLowerCase().includes(q) ||
       b.author.toLowerCase().includes(q) ||
       b.catalogCode.toLowerCase().includes(q) ||
-      b.callNumber.toLowerCase().includes(q)
+      b.callNumber.toLowerCase().includes(q) ||
+      b.categoryName.toLowerCase().includes(q)
     );
   });
 
   function openCreateModal() {
     setEditingId(null);
-    setForm({ ...EMPTY_FORM, categoryId: categories[0]?.id ?? 1 });
+    setInlineCatOpen(false);
+    setInlineCatCode("");
+    setInlineCatName("");
+    setInlineCatError(null);
+    setForm({ ...EMPTY_FORM, categoryId: categoryList[0]?.id ?? 1 });
     setModalOpen(true);
+    void fetchCategories();
   }
 
   function openEditModal(book: AdminBookRow) {
     setEditingId(book.id);
+    setInlineCatOpen(false);
+    setInlineCatCode("");
+    setInlineCatName("");
+    setInlineCatError(null);
     setForm({
       catalogCode: book.catalogCode,
       isbn: book.isbn,
@@ -104,6 +179,141 @@ export function CatalogManager({ books, categories }: CatalogManagerProps) {
       language: book.language,
     });
     setModalOpen(true);
+    void fetchCategories();
+  }
+
+  function openCategoryModal() {
+    setNewCatCode("");
+    setNewCatName("");
+    setCatFormError(null);
+    setCatModalOpen(true);
+    void fetchCategories();
+  }
+
+  async function createCategoryRequest(code: string, name: string): Promise<{
+    ok: boolean;
+    message: string;
+    data?: AdminCategoryRow;
+  }> {
+    const res = await fetch("/api/admin/categories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: code.trim(), name: name.trim() }),
+    });
+    const json = (await res.json()) as {
+      ok?: boolean;
+      message?: string;
+      data?: AdminCategoryRow;
+    };
+    return {
+      ok: Boolean(res.ok && json.ok),
+      message: json.message ?? "Gagal menyimpan kategori baru.",
+      data: json.data,
+    };
+  }
+
+  async function handleSaveInlineCategory() {
+    setInlineCatError(null);
+    if (!inlineCatCode.trim() || !inlineCatName.trim()) {
+      setInlineCatError("Kode klasifikasi dan nama kategori wajib diisi.");
+      return;
+    }
+
+    setInlineCatSaving(true);
+    try {
+      const result = await createCategoryRequest(inlineCatCode, inlineCatName);
+      if (!result.ok || !result.data) {
+        setInlineCatError(result.message);
+        notify(result.message, "error");
+        return;
+      }
+
+      const created = result.data;
+      setCategoryList((prev) =>
+        sortCategories([...prev.filter((c) => c.id !== created.id), created])
+      );
+      // Automatically select newly created category without resetting any other book fields
+      setForm((prev) => ({ ...prev, categoryId: created.id }));
+      setInlineCatCode("");
+      setInlineCatName("");
+      setInlineCatOpen(false);
+      notify(result.message, "success");
+    } catch {
+      const msg = "Gagal terhubung ke server saat menambahkan kategori.";
+      setInlineCatError(msg);
+      notify(msg, "error");
+    } finally {
+      setInlineCatSaving(false);
+    }
+  }
+
+  async function handleCreateCategoryFromModal(e: React.FormEvent) {
+    e.preventDefault();
+    setCatFormError(null);
+    if (!newCatCode.trim() || !newCatName.trim()) {
+      setCatFormError("Kode klasifikasi dan nama kategori wajib diisi.");
+      return;
+    }
+
+    setCreatingCat(true);
+    try {
+      const result = await createCategoryRequest(newCatCode, newCatName);
+      if (!result.ok || !result.data) {
+        setCatFormError(result.message);
+        notify(result.message, "error");
+        return;
+      }
+
+      const created = result.data;
+      setCategoryList((prev) =>
+        sortCategories([...prev.filter((c) => c.id !== created.id), created])
+      );
+      setNewCatCode("");
+      setNewCatName("");
+      notify(result.message, "success");
+      router.refresh();
+    } catch {
+      const msg = "Gagal terhubung ke server saat menambahkan kategori.";
+      setCatFormError(msg);
+      notify(msg, "error");
+    } finally {
+      setCreatingCat(false);
+    }
+  }
+
+  async function confirmDeleteCategory() {
+    if (!deleteCatTarget) return;
+    setDeletingCat(true);
+    try {
+      const res = await fetch(`/api/admin/categories/${deleteCatTarget.id}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json()) as { ok?: boolean; message?: string };
+      const message = json.message ?? "Gagal menghapus kategori.";
+
+      if (!res.ok || !json.ok) {
+        notify(message, "error");
+        setDeleteCatTarget(null);
+        return;
+      }
+
+      setCategoryList((prev) => {
+        const next = prev.filter((c) => c.id !== deleteCatTarget.id);
+        setForm((f) =>
+          f.categoryId === deleteCatTarget.id
+            ? { ...f, categoryId: next[0]?.id ?? 1 }
+            : f
+        );
+        return next;
+      });
+      notify(message, "success");
+      setDeleteCatTarget(null);
+      router.refresh();
+    } catch {
+      notify("Gagal menghapus kategori.", "error");
+    } finally {
+      setDeletingCat(false);
+    }
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -163,14 +373,20 @@ export function CatalogManager({ books, categories }: CatalogManagerProps) {
             type="search"
             value={filterText}
             onChange={(e) => setFilterText(e.target.value)}
-            placeholder="Saring judul, penulis, kode katalog..."
+            placeholder="Saring judul, penulis, kategori, kode katalog..."
             className="af-input pl-10"
           />
         </div>
-        <button type="button" onClick={openCreateModal} className="af-btn-primary">
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Tambah Koleksi Baru
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={openCategoryModal} className="af-btn-secondary">
+            <Tags className="h-4 w-4 text-brand-deep" aria-hidden="true" />
+            Kelola Kategori
+          </button>
+          <button type="button" onClick={openCreateModal} className="af-btn-primary">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Tambah Koleksi Baru
+          </button>
+        </div>
       </div>
 
       <div className="af-card overflow-hidden">
@@ -234,7 +450,7 @@ export function CatalogManager({ books, categories }: CatalogManagerProps) {
         </div>
       </div>
 
-      {/* Create / Edit Modal */}
+      {/* Create / Edit Book Modal */}
       {modalOpen && (
         <div
           role="dialog"
@@ -330,19 +546,125 @@ export function CatalogManager({ books, categories }: CatalogManagerProps) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Kategori</label>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-slate-700">Kategori</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInlineCatOpen((prev) => !prev);
+                        setInlineCatError(null);
+                      }}
+                      className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-bold text-[#1E6CC7] transition-colors hover:bg-brand-soft hover:text-[#2563EB]"
+                    >
+                      <Plus className="h-3 w-3" aria-hidden="true" />
+                      Tambah
+                    </button>
+                  </div>
                   <select
                     value={form.categoryId}
                     onChange={(e) => setForm({ ...form, categoryId: Number(e.target.value) })}
                     className="af-input"
                   >
-                    {categories.map((c) => (
+                    {categoryList.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.ddcCode} - {c.name}
                       </option>
                     ))}
                   </select>
                 </div>
+
+                {/* Inline Quick-Add Category Panel */}
+                {inlineCatOpen && (
+                  <div className="sm:col-span-2 rounded-xl border border-brand/30 bg-brand-soft/50 p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-brand-deep">
+                        Tambah Kategori Klasifikasi Baru
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInlineCatOpen(false);
+                          setInlineCatError(null);
+                        }}
+                        className="rounded-md p-1 text-slate-500 hover:bg-white hover:text-slate-800"
+                        aria-label="Tutup panel tambah kategori"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    {inlineCatError && (
+                      <p className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700">
+                        {inlineCatError}
+                      </p>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                      <div className="sm:col-span-4">
+                        <label className="mb-1 block text-[11px] font-semibold text-slate-700">
+                          Kode Klasifikasi
+                        </label>
+                        <input
+                          type="text"
+                          value={inlineCatCode}
+                          onChange={(e) => setInlineCatCode(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void handleSaveInlineCategory();
+                            }
+                          }}
+                          placeholder="297"
+                          className="af-input bg-white font-mono text-xs"
+                        />
+                      </div>
+                      <div className="sm:col-span-8">
+                        <label className="mb-1 block text-[11px] font-semibold text-slate-700">
+                          Nama Kategori
+                        </label>
+                        <input
+                          type="text"
+                          value={inlineCatName}
+                          onChange={(e) => setInlineCatName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void handleSaveInlineCategory();
+                            }
+                          }}
+                          placeholder="Ilmu Syariah & Hukum Islam"
+                          className="af-input bg-white text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        disabled={inlineCatSaving}
+                        onClick={() => {
+                          setInlineCatOpen(false);
+                          setInlineCatError(null);
+                        }}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        disabled={inlineCatSaving}
+                        onClick={() => void handleSaveInlineCategory()}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E6CC7] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#2563EB] disabled:opacity-60"
+                      >
+                        {inlineCatSaving && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        )}
+                        {inlineCatSaving ? "Menyimpan..." : "Simpan Kategori"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Format</label>
                   <select
@@ -456,6 +778,146 @@ export function CatalogManager({ books, categories }: CatalogManagerProps) {
         </div>
       )}
 
+      {/* Kelola Kategori Modal */}
+      {catModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-4"
+        >
+          <div className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl">
+            <div className="flex items-center justify-between bg-brand-deep px-5 py-3.5 text-white">
+              <div className="flex items-center gap-2">
+                <Tags className="h-4 w-4 text-blue-100" aria-hidden="true" />
+                <h2 className="font-heading text-base font-bold text-white">
+                  Kelola Kategori Katalog
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCatModalOpen(false)}
+                aria-label="Tutup modal kategori"
+                className="inline-flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-xl text-white/80 hover:bg-white/15"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+              {/* Add Category Form */}
+              <form
+                onSubmit={handleCreateCategoryFromModal}
+                className="rounded-xl border border-slate-200 bg-canvas p-4 space-y-3"
+              >
+                <p className="text-xs font-bold text-slate-800">Tambah Kategori Baru</p>
+                {catFormError && (
+                  <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                    {catFormError}
+                  </p>
+                )}
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                  <div className="sm:col-span-4">
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Kode Klasifikasi
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newCatCode}
+                      onChange={(e) => setNewCatCode(e.target.value)}
+                      placeholder="297"
+                      className="af-input bg-white font-mono"
+                    />
+                  </div>
+                  <div className="sm:col-span-8">
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Nama Kategori
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newCatName}
+                      onChange={(e) => setNewCatName(e.target.value)}
+                      placeholder="Ilmu Syariah & Hukum Islam"
+                      className="af-input bg-white"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={creatingCat}
+                    className="af-btn-primary text-xs"
+                  >
+                    {creatingCat ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    {creatingCat ? "Menyimpan..." : "Tambah Kategori"}
+                  </button>
+                </div>
+              </form>
+
+              {/* Dynamic Categories List */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold text-slate-700">
+                    Daftar Kategori Terdaftar ({categoryList.length})
+                  </p>
+                  {loadingCategories && (
+                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      Menyinkronkan...
+                    </span>
+                  )}
+                </div>
+
+                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+                  {categoryList.map((cat) => (
+                    <li
+                      key={cat.id}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="shrink-0 rounded-md bg-brand-soft px-2 py-1 font-mono text-[11px] font-bold text-brand-deep">
+                          {cat.ddcCode}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-900">{cat.name}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {cat.bookCount > 0
+                              ? `${cat.bookCount} koleksi aktif`
+                              : "Belum digunakan"}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteCatTarget(cat)}
+                        className={`shrink-0 rounded-lg border p-1.5 transition-colors ${
+                          cat.bookCount > 0
+                            ? "border-slate-200 text-slate-400 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"
+                            : "border-rose-200 text-rose-600 hover:bg-rose-50"
+                        }`}
+                        title={
+                          cat.bookCount > 0
+                            ? "Kategori masih digunakan oleh koleksi"
+                            : `Hapus ${cat.ddcCode} - ${cat.name}`
+                        }
+                        aria-label={`Hapus kategori ${cat.name}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <ConfirmModal
         open={Boolean(archiveTarget)}
         title="Arsipkan Koleksi (Soft Delete)"
@@ -466,7 +928,21 @@ export function CatalogManager({ books, categories }: CatalogManagerProps) {
         onCancel={() => setArchiveTarget(null)}
         onConfirm={confirmArchive}
       />
+
+      <ConfirmModal
+        open={Boolean(deleteCatTarget)}
+        title="Hapus Kategori Katalog?"
+        description={
+          deleteCatTarget && deleteCatTarget.bookCount > 0
+            ? `Kategori "${deleteCatTarget.ddcCode} - ${deleteCatTarget.name}" saat ini masih dipakai oleh ${deleteCatTarget.bookCount} koleksi aktif. Penghapusan akan ditolak sampai koleksi dipindahkan ke kategori lain.`
+            : `Kategori "${deleteCatTarget?.ddcCode ?? ""} - ${deleteCatTarget?.name ?? ""}" akan dihapus secara permanen dari daftar klasifikasi. Lanjutkan?`
+        }
+        confirmLabel="Hapus Kategori"
+        variant="danger"
+        loading={deletingCat}
+        onCancel={() => setDeleteCatTarget(null)}
+        onConfirm={confirmDeleteCategory}
+      />
     </div>
   );
 }
-

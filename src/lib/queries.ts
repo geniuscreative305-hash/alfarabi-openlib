@@ -31,6 +31,7 @@ import {
   roomReservations,
   siteSettings,
 } from "@/db/schema";
+import { ensureDefaultCategories } from "./categories";
 import { getJakartaTodayRange } from "./format";
 
 export const CACHE_TAGS = {
@@ -331,6 +332,7 @@ export const getActiveEResources = unstable_cache(
 
 export const getAllCategories = unstable_cache(
   async () => {
+    await ensureDefaultCategories();
     return db.select().from(categories).orderBy(asc(categories.ddcCode), asc(categories.name));
   },
   ["all-categories"],

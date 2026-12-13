@@ -1,9 +1,10 @@
-import { asc, desc, eq, isNull } from "drizzle-orm";
+import { desc, eq, isNull } from "drizzle-orm";
 import type { Metadata } from "next";
 import { CatalogManager } from "@/components/admin/CatalogManager";
 import { dbRead as db } from "@/db";
 import { books, categories } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
+import { listCategoriesWithCounts } from "@/lib/categories";
 
 export const metadata: Metadata = {
   title: "Admin Katalog",
@@ -39,7 +40,7 @@ export default async function AdminCatalogPage() {
       .innerJoin(categories, eq(books.categoryId, categories.id))
       .where(isNull(books.deletedAt))
       .orderBy(desc(books.createdAt)),
-    db.select().from(categories).orderBy(asc(categories.ddcCode)),
+    listCategoriesWithCounts(),
   ]);
 
   return (
@@ -49,7 +50,8 @@ export default async function AdminCatalogPage() {
           Manajemen Katalog Koleksi
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Tambah, ubah, atau arsipkan buku dengan soft delete agar riwayat sirkulasi tetap utuh.
+          Tambah, ubah, kelola kategori klasifikasi, atau arsipkan buku dengan soft delete agar
+          riwayat sirkulasi tetap utuh.
         </p>
       </div>
 
@@ -57,4 +59,3 @@ export default async function AdminCatalogPage() {
     </div>
   );
 }
-
