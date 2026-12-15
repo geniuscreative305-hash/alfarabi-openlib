@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Volume2,
   VolumeX,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -116,6 +117,7 @@ export function FlipbookReader({
 
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [goToInput, setGoToInput] = useState("1");
+  const [mobileGoToOpen, setMobileGoToOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -138,7 +140,6 @@ export function FlipbookReader({
       );
     };
 
-    // Measure immediately on mount so page 1 renders without waiting
     const initialRect = el.getBoundingClientRect();
     commitSize(initialRect.width, initialRect.height);
 
@@ -215,7 +216,8 @@ export function FlipbookReader({
         const firstPage = await doc.getPage(1);
         const vp = firstPage.getViewport({ scale: 1 });
         if (vp.width > 0 && vp.height > 0) {
-          const clampedRatio = Math.max(0.55, Math.min(1.0, vp.width / vp.height));
+          // Support portrait, square, AND landscape PDFs without white letterbox bars
+          const clampedRatio = Math.max(0.55, Math.min(1.75, vp.width / vp.height));
           setAspectRatio(clampedRatio);
         }
 
@@ -248,14 +250,14 @@ export function FlipbookReader({
   const effectiveHeight = stageSize.height > 0 ? stageSize.height : 640;
   const isMobile = effectiveWidth < 768;
 
-  // Compute crisp page box strictly inside measured stage dimensions
+  // Compute exact page box matching real PDF aspect ratio inside stage (no white bars)
   const { pageWidth, pageHeight } = useMemo(() => {
     const sidePadding = isMobile ? 20 : 124;
     const verticalPadding = isMobile ? 20 : 28;
-    const availW = Math.max(240, effectiveWidth - sidePadding);
-    const availH = Math.max(320, effectiveHeight - verticalPadding);
+    const availW = Math.max(220, effectiveWidth - sidePadding);
+    const availH = Math.max(220, effectiveHeight - verticalPadding);
 
-    const maxPageW = isMobile ? Math.min(availW, 480) : Math.min(availW / 2, 540);
+    const maxPageW = isMobile ? Math.min(availW, 560) : Math.min(availW / 2, 560);
     const maxPageH = Math.min(availH, 780);
 
     let w = maxPageW;
@@ -266,8 +268,8 @@ export function FlipbookReader({
     }
 
     return {
-      pageWidth: Math.max(230, Math.floor(w)),
-      pageHeight: Math.max(310, Math.floor(h)),
+      pageWidth: Math.max(200, Math.floor(w)),
+      pageHeight: Math.max(180, Math.floor(h)),
     };
   }, [effectiveWidth, effectiveHeight, isMobile, aspectRatio]);
 
@@ -296,7 +298,6 @@ export function FlipbookReader({
     let timeoutHandle: number | null = null;
 
     const activePage = currentPageIndex + 1;
-    // Prioritize forward pages (+1..+4) then backward (-1..-2)
     const candidateOffsets = isMobile
       ? [1, 2, -1, 3, 4, -2]
       : [2, 3, 1, 4, -1, -2];
@@ -305,7 +306,7 @@ export function FlipbookReader({
       .map((offset) => activePage + offset)
       .filter((p) => p >= 1 && p <= totalPages);
 
-    const dpr = Math.max(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 2);
     const cache = pageCacheRef.current;
 
     const scheduleStep = (fn: () => void) => {
@@ -394,7 +395,6 @@ export function FlipbookReader({
       });
     };
 
-    // Wait briefly so active visible page(s) finish rendering first
     timeoutHandle = window.setTimeout(() => {
       processNext(0);
     }, 180);
@@ -434,6 +434,7 @@ export function FlipbookReader({
       const targetIndex = clampedPage - 1;
       setCurrentPageIndex(targetIndex);
       setGoToInput(String(clampedPage));
+      setMobileGoToOpen(false);
       try {
         flipBookRef.current?.pageFlip()?.turnToPage(targetIndex);
       } catch {
@@ -486,21 +487,23 @@ export function FlipbookReader({
         await document.exitFullscreen();
       }
     } catch {
-      // Ignore fullscreen denial on unsupported browsers
+      // Ignore fullscreen denial on unsupported browsers (e.g. iOS Safari)
     }
   };
 
   const pageIndicatorLabel = useMemo(() => {
     if (totalPages <= 0) return "Memuat...";
     const activePageNum = currentPageIndex + 1;
-    if (isMobile || activePageNum === 1 || activePageNum >= totalPages) {
+    if (isMobile) {
+      return `${activePageNum} / ${totalPages}`;
+    }
+    if (activePageNum === 1 || activePageNum >= totalPages) {
       return `Halaman ${activePageNum} dari ${totalPages}`;
     }
     const rightPage = Math.min(totalPages, activePageNum + 1);
     return `Halaman ${activePageNum}–${rightPage} dari ${totalPages}`;
   }, [currentPageIndex, totalPages, isMobile]);
 
-  // Active DOM canvas window: active - 2 .. active + 3 (adjacent pages stay live & instant)
   const renderWindowMin = Math.max(1, currentPageIndex + 1 - 2);
   const renderWindowMax = Math.min(
     totalPages,
@@ -517,45 +520,46 @@ export function FlipbookReader({
   return (
     <div
       ref={containerRef}
-      className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#131926] text-slate-100"
+      className="flex h-[100dvh] w-full flex-col overflow-hidden overscroll-none bg-[#131926] text-slate-100"
     >
-      {/* Warm Dark-Slate Top Reading Toolbar */}
-      <header className="z-30 shrink-0 border-b border-slate-700/70 bg-[#1A2233]/95 px-3 py-2 backdrop-blur-md sm:px-5 sm:py-2.5">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
-          {/* Left: Back + Title */}
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+      {/* Clean Responsive Top Reading Toolbar (iOS Safe-Area Top Aware) */}
+      <header className="z-30 shrink-0 border-b border-slate-700/70 bg-[#1A2233]/95 px-3 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-md md:px-5">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 md:gap-3">
+          {/* Left: Back Button + Visible Book Title */}
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <Link
               href={backHref}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:border-[#4B9DEF] hover:bg-slate-800 hover:text-white"
+              className="inline-flex h-10 min-w-[40px] shrink-0 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 px-2.5 text-xs font-semibold text-slate-200 transition-colors hover:border-[#4B9DEF] hover:bg-slate-800 hover:text-white active:scale-95 md:h-9 md:rounded-lg"
               title={backLabel}
+              aria-label={backLabel}
             >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{backLabel}</span>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden md:inline">{backLabel}</span>
             </Link>
 
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <BookOpen className="h-4 w-4 shrink-0 text-[#4B9DEF]" aria-hidden="true" />
-                <h1 className="truncate font-heading text-sm font-bold text-white sm:text-base">
+                <BookOpen className="hidden h-4 w-4 shrink-0 text-[#4B9DEF] sm:block" aria-hidden="true" />
+                <h1 className="truncate font-heading text-sm font-bold leading-tight text-white md:text-base">
                   {title}
                 </h1>
               </div>
               {subtitle && (
-                <p className="hidden truncate text-[11px] text-slate-400 sm:block">
+                <p className="truncate text-[11px] leading-tight text-slate-400">
                   {subtitle}
                 </p>
               )}
             </div>
           </div>
 
-          {/* Right Controls */}
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <span className="rounded-lg bg-slate-800/90 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-slate-200 ring-1 ring-slate-700 sm:text-xs">
+          {/* Desktop Controls (>= md) */}
+          <div className="hidden items-center gap-2 md:flex">
+            <span className="rounded-lg bg-slate-800/90 px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-200 ring-1 ring-slate-700">
               {pageIndicatorLabel}
             </span>
 
             {totalPages > 1 && (
-              <form onSubmit={handleGoToPage} className="hidden items-center gap-1 md:flex">
+              <form onSubmit={handleGoToPage} className="flex items-center gap-1">
                 <label htmlFor="flipbook-goto" className="sr-only">
                   Lompat ke halaman
                 </label>
@@ -578,7 +582,6 @@ export function FlipbookReader({
               </form>
             )}
 
-            {/* Zoom Controls */}
             <div className="flex items-center rounded-lg border border-slate-700 bg-slate-800/80 p-0.5">
               <button
                 type="button"
@@ -593,7 +596,7 @@ export function FlipbookReader({
               <button
                 type="button"
                 onClick={() => setZoom(1)}
-                className="hidden px-2 font-mono text-[11px] font-semibold text-slate-200 hover:text-white sm:inline-block"
+                className="px-2 font-mono text-[11px] font-semibold text-slate-200 hover:text-white"
                 title="Reset Zoom ke 100%"
               >
                 {Math.round(zoom * 100)}%
@@ -642,7 +645,7 @@ export function FlipbookReader({
             <button
               type="button"
               onClick={() => void toggleFullscreen()}
-              className="hidden rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-200 transition-colors hover:border-[#4B9DEF] hover:text-white sm:inline-flex"
+              className="rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-200 transition-colors hover:border-[#4B9DEF] hover:text-white"
               title={isFullscreen ? "Keluar Layar Penuh" : "Layar Penuh"}
               aria-label={isFullscreen ? "Keluar layar penuh" : "Mode layar penuh"}
             >
@@ -665,16 +668,49 @@ export function FlipbookReader({
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           </div>
+
+          {/* Compact Mobile Header Actions (< md): Sound + PDF fallback only (keeps title legible!) */}
+          <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((prev) => !prev)}
+              className={`inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-xl border transition-colors active:scale-95 ${
+                soundEnabled
+                  ? "border-slate-700 bg-slate-800/80 text-[#4B9DEF]"
+                  : "border-slate-700/70 bg-slate-900/60 text-slate-500"
+              }`}
+              aria-label={soundEnabled ? "Bisukan suara kertas" : "Aktifkan suara kertas"}
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <VolumeX className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+
+            <a
+              href={standardPdfHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 touch-manipulation items-center gap-1 rounded-xl border border-slate-700 bg-slate-800/80 px-2.5 text-xs font-semibold text-slate-200 active:scale-95"
+              title="Buka berkas PDF standar"
+            >
+              <span>PDF</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </header>
 
       {/* Main Reading Stage (measured via ResizeObserver) */}
       <main
         ref={stageRef}
-        className="relative flex flex-1 touch-pan-y items-center justify-center overflow-auto bg-[radial-gradient(ellipse_at_center,_#1E293B_0%,_#111827_70%,_#0B1120_100%)] p-2 sm:p-4"
+        className={`relative flex flex-1 items-center justify-center bg-[radial-gradient(ellipse_at_center,_#1E293B_0%,_#111827_70%,_#0B1120_100%)] p-2.5 sm:p-4 ${
+          zoom > 1 ? "overflow-auto overscroll-contain" : "overflow-hidden overscroll-none"
+        }`}
       >
         {loading && (
-          <div className="flex max-w-sm flex-col items-center gap-4 rounded-2xl border border-slate-700/80 bg-[#1A2233]/90 p-7 text-center shadow-2xl">
+          <div className="flex max-w-xs flex-col items-center gap-4 rounded-2xl border border-slate-700/80 bg-[#1A2233]/90 p-6 text-center shadow-2xl sm:max-w-sm sm:p-7">
             <Loader2 className="h-8 w-8 animate-spin text-[#4B9DEF]" aria-hidden="true" />
             <div className="space-y-1">
               <p className="font-heading text-sm font-bold text-white">
@@ -684,7 +720,7 @@ export function FlipbookReader({
                 Mengalirkan halaman awal secara bertahap agar siap baca seketika.
               </p>
             </div>
-            <div className="h-1.5 w-52 overflow-hidden rounded-full bg-slate-800">
+            <div className="h-1.5 w-48 overflow-hidden rounded-full bg-slate-800 sm:w-52">
               <div
                 className="h-full rounded-full bg-[#4B9DEF] transition-all duration-300"
                 style={{ width: `${Math.max(14, loadProgress)}%` }}
@@ -694,7 +730,7 @@ export function FlipbookReader({
         )}
 
         {!loading && errorMsg && (
-          <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-rose-500/30 bg-[#1A2233] p-7 text-center shadow-2xl">
+          <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-rose-500/30 bg-[#1A2233] p-6 text-center shadow-2xl sm:p-7">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400">
               <AlertTriangle className="h-6 w-6" aria-hidden="true" />
             </div>
@@ -726,12 +762,12 @@ export function FlipbookReader({
 
         {!loading && !errorMsg && pdfDoc && totalPages > 0 && (
           <>
-            {/* Floating Left Arrow */}
+            {/* Desktop Floating Left Arrow (hidden on mobile so it never covers artwork) */}
             <button
               type="button"
               onClick={handleFlipPrev}
               disabled={currentPageIndex <= 0}
-              className="fixed left-2 top-1/2 z-20 -translate-y-1/2 rounded-full border border-slate-700/80 bg-[#1A2233]/90 p-2 text-slate-200 shadow-lg backdrop-blur-sm transition-all hover:scale-105 hover:border-[#4B9DEF] hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-25 sm:left-5 sm:p-3"
+              className="fixed left-5 top-1/2 z-20 hidden -translate-y-1/2 items-center justify-center rounded-full border border-slate-700/80 bg-[#1A2233]/90 p-3 text-slate-200 shadow-lg backdrop-blur-sm transition-all hover:scale-105 hover:border-[#4B9DEF] hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-25 md:inline-flex"
               title="Halaman Sebelumnya (Panah Kiri)"
               aria-label="Halaman sebelumnya"
             >
@@ -746,24 +782,24 @@ export function FlipbookReader({
                 transformOrigin: "center center",
               }}
             >
-              <div className="rounded-lg shadow-[0_24px_64px_rgba(0,0,0,0.65)] ring-1 ring-white/10">
+              <div className="overflow-hidden rounded-lg shadow-[0_20px_54px_rgba(0,0,0,0.6)] ring-1 ring-white/10">
                 <HTMLFlipBook
                   key={bookMountKey}
                   ref={flipBookRef as never}
                   width={pageWidth}
                   height={pageHeight}
                   size="fixed"
-                  minWidth={230}
+                  minWidth={200}
                   maxWidth={600}
-                  minHeight={310}
+                  minHeight={180}
                   maxHeight={820}
-                  maxShadowOpacity={0.45}
+                  maxShadowOpacity={0.42}
                   showCover={true}
                   mobileScrollSupport={true}
                   usePortrait={isMobile}
                   startPage={currentPageIndex}
                   drawShadow={true}
-                  flippingTime={580}
+                  flippingTime={540}
                   startZIndex={0}
                   autoSize={false}
                   clickEventForward={true}
@@ -809,12 +845,12 @@ export function FlipbookReader({
               </div>
             </div>
 
-            {/* Floating Right Arrow */}
+            {/* Desktop Floating Right Arrow (hidden on mobile so it never covers artwork) */}
             <button
               type="button"
               onClick={handleFlipNext}
               disabled={currentPageIndex >= totalPages - 1}
-              className="fixed right-2 top-1/2 z-20 -translate-y-1/2 rounded-full border border-slate-700/80 bg-[#1A2233]/90 p-2 text-slate-200 shadow-lg backdrop-blur-sm transition-all hover:scale-105 hover:border-[#4B9DEF] hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-25 sm:right-5 sm:p-3"
+              className="fixed right-5 top-1/2 z-20 hidden -translate-y-1/2 items-center justify-center rounded-full border border-slate-700/80 bg-[#1A2233]/90 p-3 text-slate-200 shadow-lg backdrop-blur-sm transition-all hover:scale-105 hover:border-[#4B9DEF] hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-25 md:inline-flex"
               title="Halaman Berikutnya (Panah Kanan)"
               aria-label="Halaman berikutnya"
             >
@@ -824,15 +860,122 @@ export function FlipbookReader({
         )}
       </main>
 
-      {/* Bottom Reading Guide Strip */}
-      <footer className="z-20 shrink-0 border-t border-slate-800/80 bg-[#161D2C] px-4 py-2 text-center text-[11px] text-slate-400">
-        {isMobile ? (
-          <span>Geser layar ke kiri/kanan atau ketuk tepi halaman untuk membalik lembar</span>
-        ) : (
-          <span>
-            Klik atau tarik sudut halaman, gunakan tombol panah kiri/kanan pada keyboard, atau lompat langsung ke nomor halaman.
-          </span>
-        )}
+      {/* Mobile / iOS Ergonomic Bottom Reading Dock (< md, clears iOS Home Indicator) */}
+      <footer className="z-30 shrink-0 border-t border-slate-800/80 bg-[#182030]/95 backdrop-blur-md">
+        {/* Mobile Dock */}
+        <div className="px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+          {mobileGoToOpen && totalPages > 1 && (
+            <form
+              onSubmit={handleGoToPage}
+              className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-slate-700 bg-slate-900/90 px-3 py-2"
+            >
+              <label
+                htmlFor="mobile-flipbook-goto"
+                className="shrink-0 text-xs font-semibold text-slate-300"
+              >
+                Lompat ke hal.
+              </label>
+              <input
+                id="mobile-flipbook-goto"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={totalPages}
+                value={goToInput}
+                onChange={(e) => setGoToInput(e.target.value)}
+                className="h-9 w-20 rounded-lg border border-slate-700 bg-slate-800 px-2 text-center font-mono text-base text-white focus:border-[#4B9DEF] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="h-9 touch-manipulation rounded-lg bg-[#1E6CC7] px-3.5 text-xs font-bold text-white active:scale-95"
+              >
+                Buka
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileGoToOpen(false)}
+                aria-label="Tutup lompat halaman"
+                className="inline-flex h-9 w-9 touch-manipulation items-center justify-center rounded-lg text-slate-400 hover:text-white"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </form>
+          )}
+
+          <div className="flex items-center justify-between gap-2">
+            {/* Prev Page */}
+            <button
+              type="button"
+              onClick={handleFlipPrev}
+              disabled={currentPageIndex <= 0 || loading}
+              aria-label="Halaman sebelumnya"
+              className="inline-flex h-11 min-w-[44px] touch-manipulation items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-800/90 px-3 text-xs font-semibold text-slate-100 active:scale-95 disabled:opacity-35"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Prev</span>
+            </button>
+
+            {/* Center: Page Jump Trigger + Compact Zoom */}
+            <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5">
+              <button
+                type="button"
+                disabled={totalPages <= 1}
+                onClick={() => setMobileGoToOpen((prev) => !prev)}
+                className="inline-flex h-11 touch-manipulation items-center justify-center rounded-xl border border-slate-700/90 bg-slate-900/80 px-3 font-mono text-xs font-bold text-slate-100 active:scale-95"
+                title="Ketuk untuk lompat ke halaman tertentu"
+              >
+                {pageIndicatorLabel}
+              </button>
+
+              <div className="flex h-11 items-center rounded-xl border border-slate-700/90 bg-slate-800/80 px-1">
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.max(0.85, Number((z - 0.15).toFixed(2))))}
+                  disabled={zoom <= 0.85}
+                  aria-label="Perkecil halaman"
+                  className="inline-flex h-9 w-9 touch-manipulation items-center justify-center rounded-lg text-slate-200 active:scale-95 disabled:opacity-35"
+                >
+                  <ZoomOut className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => (z === 1 ? 1.3 : 1))}
+                  aria-label="Atur ulang zoom"
+                  className="px-1 font-mono text-[11px] font-semibold text-slate-300"
+                >
+                  {Math.round(zoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.min(1.75, Number((z + 0.15).toFixed(2))))}
+                  disabled={zoom >= 1.75}
+                  aria-label="Perbesar halaman"
+                  className="inline-flex h-9 w-9 touch-manipulation items-center justify-center rounded-lg text-slate-200 active:scale-95 disabled:opacity-35"
+                >
+                  <ZoomIn className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {/* Next Page */}
+            <button
+              type="button"
+              onClick={handleFlipNext}
+              disabled={currentPageIndex >= totalPages - 1 || loading}
+              aria-label="Halaman berikutnya"
+              className="inline-flex h-11 min-w-[44px] touch-manipulation items-center justify-center gap-1 rounded-xl border border-slate-700 bg-[#1E6CC7] px-3 text-xs font-bold text-white active:scale-95 disabled:opacity-35"
+            >
+              <span>Next</span>
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Desktop Guide Strip */}
+        <div className="hidden px-4 py-2 text-center text-[11px] text-slate-400 md:block">
+          Klik atau tarik sudut halaman, gunakan tombol panah kiri/kanan pada keyboard, atau lompat
+          langsung ke nomor halaman.
+        </div>
       </footer>
     </div>
   );

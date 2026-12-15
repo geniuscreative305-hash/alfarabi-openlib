@@ -50,7 +50,8 @@ export const FlipbookPage = forwardRef<HTMLDivElement, FlipbookPageProps>(functi
       return;
     }
 
-    const dpr = Math.max(window.devicePixelRatio || 1, 2);
+    // Cap at 2x DPR for crisp Retina text while preventing iOS Safari canvas RAM limit crashes
+    const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 2);
     const cacheKey = PdfPageLruCache.makeKey(
       pageNumber,
       pageWidth,

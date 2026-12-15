@@ -742,7 +742,7 @@ export function CatalogManager({ books, categories }: CatalogManagerProps) {
                   <BlobUploadField
                     scope="catalog-ebook"
                     label="Berkas E-Book PDF (Wajib untuk E-Book/Hybrid)"
-                    helperText="Unggah PDF e-book ke Vercel Blob (maks. 25 MB) atau tempel tautan https://"
+                    helperText="Unggah PDF e-book ke Vercel Blob (maks. 35 MB) atau tempel tautan https://"
                     required={form.format !== "PHYSICAL"}
                     value={form.ebookUrl}
                     onChange={(url) => setForm({ ...form, ebookUrl: url })}

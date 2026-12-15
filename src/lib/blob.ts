@@ -66,8 +66,8 @@ export const BLOB_UPLOAD_SCOPES: Record<BlobUploadScope, BlobScopeConfig> = {
     allowedRoles: ["STAFF", "ADMIN"],
     allowedContentTypes: PDF_MIME_TYPES,
     acceptAttr: "application/pdf,.pdf",
-    maxBytes: 25 * 1024 * 1024,
-    maxLabel: "25 MB",
+    maxBytes: 35 * 1024 * 1024,
+    maxLabel: "35 MB",
     kind: "pdf",
   },
   "cms-banner": {
